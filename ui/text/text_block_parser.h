@@ -88,6 +88,10 @@ private:
 
 	bool isInvalidEntity(const EntityInText &entity) const;
 	bool isLinkEntity(const EntityInText &entity) const;
+	bool isReplacedEntity(const EntityInText &entity) const;
+
+	void collectReplacedRanges();
+	[[nodiscard]] bool hasReplacedPart(const EntityInText &entity) const;
 
 	bool processCustomIndex(uint16 index);
 
@@ -111,6 +115,7 @@ private:
 	const bool _multiline = false;
 
 	std::vector<uint16> _linksIndexes;
+	ReplacedTextRanges _replacedRanges;
 
 	std::vector<EntityLinkData> _links;
 	std::vector<EntityLinkData> _internals;
