@@ -223,10 +223,17 @@ void CrashCheckStart() {
 		return {};
 	}
 	const auto compute = rhi->isFeatureSupported(QRhi::Compute);
-	LOG(("RHI: Probe backend=%1 device=%2 compute=%3."
+	const auto info = rhi->driverInfo();
+	const auto software = (info.deviceType == QRhiDriverInfo::CpuDevice);
+	LOG(("RHI: Probe backend=%1 device=%2 software=%3 compute=%4."
 		).arg(rhi->backendName()
-		).arg(rhi->driverInfo().deviceName
+		).arg(info.deviceName
+		).arg(software ? "yes" : "no"
 		).arg(compute ? "yes" : "no"));
+	if (software) {
+		LOG(("RHI: Not supported, software device."));
+		return {};
+	}
 	return {
 		.supported = true,
 		.compute = compute,
