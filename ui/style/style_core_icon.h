@@ -103,6 +103,8 @@ private:
 	mutable QImage _maskImage, _colorizedImage;
 	mutable QPixmap _pixmap; // for pixmaps
 	mutable QSize _size; // for rects
+	// withPalette() copies colorize privately, off the shared pixmap cache.
+	bool _ownPixmap = false;
 
 };
 
