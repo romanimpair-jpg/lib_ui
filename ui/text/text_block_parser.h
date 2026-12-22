@@ -85,6 +85,7 @@ private:
 	void finishEntities();
 	void skipPassedEntities();
 	void skipBadEntities();
+	void skipWaitingEntity();
 
 	bool isInvalidEntity(const EntityInText &entity) const;
 	bool isLinkEntity(const EntityInText &entity) const;
@@ -94,6 +95,7 @@ private:
 	[[nodiscard]] bool hasReplacedPart(const EntityInText &entity) const;
 
 	bool processCustomIndex(uint16 index);
+	[[nodiscard]] uint16 pushInternal(EntityLinkData &&data);
 
 	void parse(const TextParseOptions &options);
 	void computeLinkText(
@@ -114,7 +116,10 @@ private:
 	QString _customEmojiData;
 	const bool _multiline = false;
 
+	std::vector<uint16> _skippedLinkIndices;
 	std::vector<uint16> _linksIndexes;
+	base::flat_map<uint16, uint16> _customLinkIndices; // _links -> custom.
+	std::vector<int> _internalBlocks; // Blocks with _internals indices.
 	ReplacedTextRanges _replacedRanges;
 
 	std::vector<EntityLinkData> _links;
