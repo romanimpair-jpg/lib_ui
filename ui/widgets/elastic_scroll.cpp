@@ -55,8 +55,6 @@ namespace {
 	return scToFrom;
 }
 
-constexpr auto kOverscrollFromThreshold = -(1 << 30);
-constexpr auto kOverscrollTillThreshold = (1 << 30);
 constexpr auto kTouchOverscrollMultiplier = 2;
 
 // Rubber-band physics matching WebKit / Chromium
@@ -531,11 +529,6 @@ float64 ElasticScroll::overscrollPullDistance(int side) const {
 	return distance ? float64(distance) : 1e9;
 }
 
-bool ElasticScroll::overscrollCollapsing() const {
-	const auto stretch = _overscroll - currentOverscrollDefault();
-	return (stretch != 0) && base::OppositeSigns(stretch, _overscroll);
-}
-
 void ElasticScroll::trackWheelVelocity(
 		Qt::ScrollPhase phase,
 		int delta,
@@ -579,10 +572,7 @@ void ElasticScroll::trackWheelVelocity(
 
 void ElasticScroll::overscrollSpringStart(int side) {
 	_springSide = side;
-	_springTarget = (side < 0)
-		? _overscrollDefaultFrom
-		: _overscrollDefaultTill;
-	_springX0 = _overscroll - _springTarget;
+	_springX0 = _overscroll;
 	_springV0 = (_wheelVelocityTime
 		&& (crl::now() - _wheelVelocityTime <= kVelocityZeroingTimeout))
 		? _wheelVelocity
@@ -623,29 +613,27 @@ void ElasticScroll::overscrollSpringUpdate() {
 		overscrollSpringFinish();
 		return;
 	}
-	applyOverscroll(_springTarget + rounded);
+	applyOverscroll(rounded);
 }
 
 void ElasticScroll::overscrollSpringFinish() {
 	_overscrollReturnAnimation.stop();
 	_overscrollReturning = false;
 	_springSide = 0;
-	_overscrollAccumulated = currentOverscrollDefaultAccumulated();
+	_overscrollAccumulated = 0;
 	const auto weak = base::make_weak(this);
-	applyOverscroll(_springTarget);
+	applyOverscroll(0);
 	if (weak) {
 		_movement = Movement::None;
 	}
 }
 
 auto ElasticScroll::computeAccumulatedParts() const ->AccumulatedParts {
-	const auto baseAccumulated = currentOverscrollDefaultAccumulated();
 	const auto returnProgress = _overscrollReturnAnimation.value(
 		_overscrollReturning ? 1. : 0.);
 	const auto relativeAccumulated = (1. - returnProgress)
-		* (_overscrollAccumulated - baseAccumulated);
+		* _overscrollAccumulated;
 	return {
-		.base = baseAccumulated,
 		.relative = int(base::SafeRound(relativeAccumulated)),
 	};
 }
@@ -658,27 +646,10 @@ void ElasticScroll::overscrollReturnCancel() {
 	_overscrollReturnAnimation.stop();
 	_overscrollReturning = false;
 	_springSide = 0;
-	_overscrollAccumulated = currentOverscrollDefaultAccumulated()
-		+ overscrollToAccumulated(
-			_overscroll,
-			_overscroll - currentOverscrollDefault());
+	_overscrollAccumulated = overscrollToAccumulated(
+		_overscroll,
+		_overscroll);
 	applyAccumulatedScroll();
-}
-
-int ElasticScroll::currentOverscrollDefault() const {
-	return (_overscroll < 0)
-		? _overscrollDefaultFrom
-		: (_overscroll > 0)
-		? _overscrollDefaultTill
-		: 0;
-}
-
-int ElasticScroll::currentOverscrollDefaultAccumulated() const {
-	return (_overscrollAccumulated < 0)
-		? (_overscrollDefaultFrom ? kOverscrollFromThreshold : 0)
-		: (_overscrollAccumulated > 0)
-		? (_overscrollDefaultTill ? kOverscrollTillThreshold : 0)
-		: 0;
 }
 
 void ElasticScroll::overscrollCheckReturnFinish() {
@@ -686,7 +657,7 @@ void ElasticScroll::overscrollCheckReturnFinish() {
 		return;
 	} else if (!_overscrollReturnAnimation.animating()) {
 		_overscrollReturning = false;
-		_overscrollAccumulated = currentOverscrollDefaultAccumulated();
+		_overscrollAccumulated = 0;
 		_movement = Movement::None;
 	} else if (overscrollFinish()) {
 		_overscrollReturnAnimation.stop();
@@ -694,11 +665,11 @@ void ElasticScroll::overscrollCheckReturnFinish() {
 }
 
 bool ElasticScroll::overscrollFinish() {
-	if (_overscroll != currentOverscrollDefault()) {
+	if (_overscroll) {
 		return false;
 	}
 	_overscrollReturning = false;
-	_overscrollAccumulated = currentOverscrollDefaultAccumulated();
+	_overscrollAccumulated = 0;
 	_movement = Movement::None;
 	_springSide = 0;
 	return true;
@@ -932,12 +903,7 @@ bool ElasticScroll::handleWheelEvent(not_null<QWheelEvent*> e, bool touch) {
 		delta = 0;
 	}
 	if (phase == Qt::NoScrollPhase) {
-		if (_overscroll == currentOverscrollDefault()) {
-			const auto weak = base::make_weak(this);
-			requestBottomContent(delta);
-			if (!weak) {
-				return true;
-			}
+		if (!_overscroll) {
 			tryScrollTo(_state.visibleFrom + delta);
 			_movement = Movement::None;
 		} else if (!_overscrollReturnAnimation.animating()) {
@@ -976,35 +942,24 @@ bool ElasticScroll::handleWheelEvent(not_null<QWheelEvent*> e, bool touch) {
 	// momentum return branch so that a leaked momentum-phased gesture
 	// unwinds the stretch instead of restarting the spring first.
 	if (delta
-		&& _overscroll != currentOverscrollDefault()
+		&& _overscroll
 		&& !_overscrollReturnAnimation.animating()
 		&& overscrollSpringSide(_overscroll)) {
-		const auto base = currentOverscrollDefault();
-		const auto stretch = _overscroll - base;
+		const auto stretch = _overscroll;
 		if (base::OppositeSigns(stretch, delta)) {
 			const auto unwound = (stretch < 0)
 				? std::min(stretch + delta, 0)
 				: std::max(stretch + delta, 0);
 			delta -= unwound - stretch;
-			_overscrollAccumulated = currentOverscrollDefaultAccumulated()
-				+ overscrollToAccumulated(_overscroll, unwound);
-			applyOverscroll(base + unwound);
+			_overscrollAccumulated = overscrollToAccumulated(
+				_overscroll,
+				unwound);
+			applyOverscroll(unwound);
 		}
 	}
 	if (momentum) {
-		auto returning = (_overscroll != currentOverscrollDefault())
+		const auto returning = _overscroll
 			&& !_overscrollReturnAnimation.animating();
-		// A momentum fling that retracts a pull (the stretch points
-		// back toward the content, which only happens around an
-		// expanded overscroll default) keeps feeding the collapse
-		// instead of bouncing back to the default, otherwise the
-		// return spring outruns the decaying fling between events and
-		// the pull never collapses. ScrollEnd still starts the return.
-		if (returning
-			&& (phase == Qt::ScrollMomentum)
-			&& overscrollCollapsing()) {
-			returning = false;
-		}
 		if (returning) {
 			overscrollReturn();
 		} else if (!_overscrollReturnAnimation.animating()) {
@@ -1017,20 +972,6 @@ bool ElasticScroll::handleWheelEvent(not_null<QWheelEvent*> e, bool touch) {
 		const auto normalTo = willScrollTo(_state.visibleFrom + delta);
 		delta -= normalTo - _state.visibleFrom;
 		applyScrollTo(normalTo);
-		if (delta > 0) {
-			const auto weak = base::make_weak(this);
-			const auto added = requestBottomContent(delta);
-			if (!weak) {
-				return true;
-			} else if (added) {
-				const auto retryTo = willScrollTo(_state.visibleFrom + delta);
-				delta -= retryTo - _state.visibleFrom;
-				applyScrollTo(retryTo);
-				if (!weak) {
-					return true;
-				}
-			}
-		}
 	}
 	if (!delta) {
 		return !ignore;
@@ -1073,45 +1014,18 @@ bool ElasticScroll::handleWheelEvent(not_null<QWheelEvent*> e, bool touch) {
 	applyAccumulatedScroll();
 	if (momentum
 		&& !_overscrollReturnAnimation.animating()
-		&& _overscroll != currentOverscrollDefault()
-		&& overscrollSpringSide(_overscroll)
-		&& !overscrollCollapsing()) {
+		&& _overscroll
+		&& overscrollSpringSide(_overscroll)) {
 		overscrollReturn();
 	}
 	return true;
 }
 
-bool ElasticScroll::requestBottomContent(int delta) {
-	if (!_bottomContentRequest
-		|| _insideBottomContentRequest
-		|| _overscroll
-		|| delta <= 0) {
-		return false;
-	}
-	const auto target = _state.visibleFrom + delta;
-	if (willScrollTo(target) >= target) {
-		return false;
-	}
-	const auto request = _bottomContentRequest;
-	const auto weak = base::make_weak(this);
-	_insideBottomContentRequest = true;
-	const auto result = request();
-	if (weak) {
-		_insideBottomContentRequest = false;
-	}
-	return result;
-}
-
 void ElasticScroll::applyAccumulatedScroll() {
 	overscrollCheckReturnFinish();
 	const auto parts = computeAccumulatedParts();
-	const auto baseOverscroll = (_overscrollAccumulated < 0)
-		? _overscrollDefaultFrom
-		: (_overscrollAccumulated > 0)
-		? _overscrollDefaultTill
-		: 0;
-	applyOverscroll(baseOverscroll
-		+ overscrollFromAccumulated(_overscrollAccumulated, parts.relative));
+	applyOverscroll(
+		overscrollFromAccumulated(_overscrollAccumulated, parts.relative));
 }
 
 int ElasticScroll::overscrollFromAccumulated(
@@ -1122,9 +1036,7 @@ int ElasticScroll::overscrollFromAccumulated(
 	}
 	const auto sign = (side < 0) ? -1 : 1;
 	const auto distance = overscrollPullDistance(side);
-	const auto base = std::abs(float64((side < 0)
-		? _overscrollDefaultFrom
-		: _overscrollDefaultTill));
+	const auto base = 0.;
 	const auto baseAccumulated = PullAccumulatedFromOverscroll(
 		base,
 		distance);
@@ -1141,9 +1053,7 @@ int ElasticScroll::overscrollToAccumulated(int side, int overscroll) const {
 	}
 	const auto sign = (side < 0) ? -1 : 1;
 	const auto distance = overscrollPullDistance(side);
-	const auto base = std::abs(float64((side < 0)
-		? _overscrollDefaultFrom
-		: _overscrollDefaultTill));
+	const auto base = 0.;
 	const auto baseAccumulated = PullAccumulatedFromOverscroll(
 		base,
 		distance);
@@ -1355,14 +1265,14 @@ void ElasticScroll::setState(ScrollState state) {
 		&& (state.visibleFrom > 0
 			|| (!state.visibleFrom
 				&& _overscrollTypeFrom == OverscrollType::Real))) {
-		_overscroll = _overscrollDefaultFrom = 0;
+		_overscroll = 0;
 		overscrollFinish();
 		_overscrollReturnAnimation.stop();
 	} else if (_overscroll > 0
 		&& (state.visibleTill < state.fullSize
 			|| (state.visibleTill == state.fullSize
 				&& _overscrollTypeTill == OverscrollType::Real))) {
-		_overscroll = _overscrollDefaultTill = 0;
+		_overscroll = 0;
 		overscrollFinish();
 		_overscrollReturnAnimation.stop();
 	}
@@ -1573,13 +1483,6 @@ void ElasticScroll::keyPressEvent(QKeyEvent *e) {
 		const auto step = (key == Qt::Key_Up || key == Qt::Key_Down)
 			? style::ConvertScale(20)
 			: height();
-		if (!up) {
-			const auto weak = base::make_weak(this);
-			requestBottomContent(step);
-			if (!weak) {
-				return;
-			}
-		}
 		tryScrollTo(_state.visibleFrom + (up ? -step : step));
 	} else if (key == Qt::Key_Home || key == Qt::Key_End) {
 		tryScrollTo((key == Qt::Key_Home) ? 0 : scrollTopMax());
@@ -1765,10 +1668,9 @@ void ElasticScroll::setOverscrollPullDistances(int from, int till) {
 	_overscrollPullFrom = from;
 	_overscrollPullTill = till;
 	if (_overscroll) {
-		_overscrollAccumulated = currentOverscrollDefaultAccumulated()
-			+ overscrollToAccumulated(
-				_overscroll,
-				_overscroll - currentOverscrollDefault());
+		_overscrollAccumulated = overscrollToAccumulated(
+			_overscroll,
+			_overscroll);
 	}
 }
 

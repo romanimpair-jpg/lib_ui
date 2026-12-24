@@ -7,7 +7,6 @@
 #include "ui/abstract_button.h"
 
 #include "ui/ui_utility.h"
-#include "ui/integration.h"
 
 #include <QtGui/QtEvents>
 
@@ -152,10 +151,8 @@ void AbstractButton::setOver(bool over, StateChangeSource source) {
 	const auto was = _state;
 	if (over) {
 		_state |= StateFlag::Over;
-		Integration::Instance().registerLeaveSubscription(this);
 	} else {
 		_state &= ~State(StateFlag::Over);
-		Integration::Instance().unregisterLeaveSubscription(this);
 	}
 	onStateChanged(was, source);
 	updateCursor();

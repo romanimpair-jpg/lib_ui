@@ -516,27 +516,12 @@ namespace {
 		LOG(("Svg Error: Couldn't unpack gzip-ed content."));
 		return {};
 	}
-	auto svgCutOutContent = QByteArray();
-	if (const auto &id = args.svgCutOutId; !id.isEmpty()) {
-		const auto start = bytes.indexOf("<g id=\""_q + id + '"');
-		if (start > 0) {
-			const auto end = bytes.indexOf("</g>"_q, start);
-			if (end > start) {
-				svgCutOutContent = bytes.mid(start, end + 4 - start);
-				bytes.remove(start, end + 4 - start);
-			}
-		}
-	}
 	bytes = SanitizeSvg(bytes);
 	if (bytes.isEmpty()) {
 		LOG(("Svg Error: Unsafe data."));
 		return {};
 	}
-	auto result = RenderSanitizedSvg(bytes, args);
-	if (!result.image.isNull()) {
-		result.svgCutOutContent = std::move(svgCutOutContent);
-	}
-	return result;
+	return RenderSanitizedSvg(bytes, args);
 }
 
 [[nodiscard]] ReadResult ReadOther(const ReadArgs &args) {

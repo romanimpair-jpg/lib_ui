@@ -384,49 +384,15 @@ void TrimFullCoverageTags(TextWithTags &parsed) {
 	return link.startsWith(InputField::kCustomDateTagStart);
 }
 
-[[nodiscard]] bool IsEditableLinkTag(
-		QStringView tag,
-		bool instantViewEditorTagsEnabled) {
+[[nodiscard]] bool IsEditableLinkTag(QStringView tag) {
 	return InputField::IsValidMarkdownLink(tag)
-		|| InputField::IsCustomDateLink(tag)
-		|| (instantViewEditorTagsEnabled
-			&& InputField::IsInstantViewAnchorLink(tag));
+		|| InputField::IsCustomDateLink(tag);
 }
 
 [[nodiscard]] QString TagWithoutInstantViewMath(QStringView tag) {
 	return TextUtilities::TagWithRemoved(
 		tag.toString(),
 		InputField::kTagIvMath);
-}
-
-[[nodiscard]] QString TagWithoutOppositeScript(
-		const QString &tag,
-		const QString &added) {
-	if (added == InputField::kTagIvSubscript) {
-		return TextUtilities::TagWithRemoved(
-			tag,
-			InputField::kTagIvSuperscript);
-	} else if (added == InputField::kTagIvSuperscript) {
-		return TextUtilities::TagWithRemoved(
-			tag,
-			InputField::kTagIvSubscript);
-	}
-	return tag;
-}
-
-[[nodiscard]] QString TagWithAddedDroppingConflicts(
-		const QString &tag,
-		const QString &added,
-		bool instantViewEditorTagsEnabled) {
-	if (instantViewEditorTagsEnabled
-		&& added == InputField::kTagIvMath) {
-		return InputField::kTagIvMath;
-	}
-	const auto base = (instantViewEditorTagsEnabled
-			&& added != InputField::kTagIvMath)
-		? TagWithoutOppositeScript(TagWithoutInstantViewMath(tag), added)
-		: tag;
-	return TextUtilities::TagWithAdded(base, added);
 }
 
 [[nodiscard]] QString MakeUniqueCustomEmojiLink(QStringView link) {
@@ -453,8 +419,7 @@ void TrimFullCoverageTags(TextWithTags &parsed) {
 
 [[nodiscard]] QString CheckFullTextTag(
 		const TextWithTags &textWithTags,
-		const QString &tag,
-		bool instantViewEditorTagsEnabled = false) {
+		const QString &tag) {
 	auto resultLink = QString();
 	const auto checkingLink = (tag == kTagCheckLinkMeta);
 	const auto &text = textWithTags.text;
@@ -474,8 +439,7 @@ void TrimFullCoverageTags(TextWithTags &parsed) {
 		}
 		auto found = false;
 		for (const auto &single : TextUtilities::SplitTags(existing.id)) {
-			if (checkingLink
-				&& IsEditableLinkTag(single, instantViewEditorTagsEnabled)) {
+			if (checkingLink && IsEditableLinkTag(single)) {
 				if (resultLink.isEmpty()) {
 					resultLink = single.toString();
 					found = true;
@@ -1052,12 +1016,10 @@ QTextImageFormat PrepareEmojiFormat(EmojiPtr emoji, style::font font) {
 
 [[nodiscard]] QTextCharFormat PrepareTagFormat(
 		const style::InputField &st,
-		QStringView tag,
-		bool instantViewEditorTagsEnabled) {
+		QStringView tag) {
 	auto result = QTextCharFormat();
 	auto font = st.style.font;
 	auto color = std::optional<QColor>();
-	auto bg = std::optional<QColor>();
 	auto vertical = QTextCharFormat::AlignNormal;
 	auto replaceWhat = QString();
 	auto replaceWith = QString();
@@ -1084,44 +1046,17 @@ QTextImageFormat PrepareEmojiFormat(EmojiPtr emoji, style::font font) {
 		} else if (tag == kTagCode || IsTagPre(tag)) {
 			color = st::defaultTextPalette.monoFg->c;
 			font = font->monospace();
-		} else if (instantViewEditorTagsEnabled) {
-			if (tag == InputField::kTagIvMarked) {
-				bg = st.textMarkBg->c;
-			} else if (tag == InputField::kTagIvSubscript) {
-				vertical = QTextCharFormat::AlignSubScript;
-			} else if (tag == InputField::kTagIvSuperscript) {
-				vertical = QTextCharFormat::AlignSuperScript;
-			} else if (tag == InputField::kTagIvMath) {
-				color = st::defaultTextPalette.monoFg->c;
-			} else if (InputField::IsInstantViewAnchorLink(tag)) {
-				color = st::defaultTextPalette.linkFg->c;
-			}
 		}
 	};
 	auto tags = TextUtilities::SplitTags(tag);
-	if (!instantViewEditorTagsEnabled) {
-		tags.erase(ranges::remove_if(tags, [](QStringView tag) {
-			return InputField::IsInstantViewEditorTag(tag);
-		}), tags.end());
-	}
+	tags.erase(ranges::remove_if(tags, [](QStringView tag) {
+		return InputField::IsInstantViewEditorTag(tag);
+	}), tags.end());
 	for (const auto &tag : tags) {
 		applyOne(tag);
 	}
 	const auto filteredTag = TextUtilities::JoinTag(tags);
-	const auto script = (vertical == QTextCharFormat::AlignSubScript)
-		|| (vertical == QTextCharFormat::AlignSuperScript);
-	if (script) {
-		auto adjusted = QFont(font);
-		const auto target = font->suborsuper()->f;
-		if (const auto pixels = target.pixelSize(); pixels > 0) {
-			adjusted.setPixelSize(int(base::SafeRound(pixels * 3. / 2.)));
-		} else if (const auto points = target.pointSize(); points > 0) {
-			adjusted.setPointSize(int(base::SafeRound(points * 3. / 2.)));
-		}
-		result.setFont(adjusted);
-	} else {
-		result.setFont(font);
-	}
+	result.setFont(font);
 	result.setVerticalAlignment(vertical);
 	result.setForeground(color.value_or(st.textFg->c));
 	auto value = filteredTag;
@@ -1130,11 +1065,7 @@ QTextImageFormat PrepareEmojiFormat(EmojiPtr emoji, style::font font) {
 		(replaceWhat.isEmpty()
 			? value
 			: value.replace(replaceWhat, replaceWith)));
-	if (bg) {
-		result.setBackground(*bg);
-	} else {
-		result.setBackground(QBrush());
-	}
+	result.setBackground(QBrush());
 	if (result.objectType() == kCustomEmojiFormat) {
 		result.setVerticalAlignment(QTextCharFormat::AlignTop);
 	}
@@ -1266,17 +1197,13 @@ void RemoveCustomEmojiTag(
 		const style::InputField &st,
 		not_null<QTextDocument*> document,
 		const QString &existingTags,
-		bool instantViewEditorTagsEnabled,
 		int from,
 		int end) {
 	auto cursor = QTextCursor(document);
 	cursor.setPosition(from);
 	cursor.setPosition(end, QTextCursor::KeepAnchor);
 
-	auto format = PrepareTagFormat(
-		st,
-		TagWithoutCustomEmoji(existingTags),
-		instantViewEditorTagsEnabled);
+	auto format = PrepareTagFormat(st, TagWithoutCustomEmoji(existingTags));
 	format.setProperty(kCustomEmojiLink, QString());
 	format.setProperty(kCustomEmojiId, QString());
 	cursor.mergeCharFormat(format);
@@ -1441,7 +1368,6 @@ int ProcessInsertedTags(
 		int changedEnd,
 		const TextWithTags::Tags &tags,
 		bool tagsReplaceExisting,
-		bool instantViewEditorTagsEnabled,
 		Fn<QString(QStringView)> processor) {
 	auto firstTagStart = changedEnd;
 	auto applyNoTagFrom = tagsReplaceExisting ? changedPosition : changedEnd;
@@ -1476,10 +1402,7 @@ int ProcessInsertedTags(
 					c.setBlockFormat(PrepareBlockFormat(st));
 				}
 			}
-			c.mergeCharFormat(PrepareTagFormat(
-				st,
-				tagId,
-				instantViewEditorTagsEnabled));
+			c.mergeCharFormat(PrepareTagFormat(st, tagId));
 			applyNoTagFrom = tagTo;
 		}
 	}
@@ -1750,10 +1673,9 @@ void InsertCustomEmojiAtCursor(
 	format.setBackground(QBrush());
 	ApplyTagFormat(format, currentFormat);
 	format.setVerticalAlignment(QTextCharFormat::AlignTop);
-	format.setProperty(kTagProperty, TagWithAddedDroppingConflicts(
-		format.property(kTagProperty).toString(),
-		unique,
-		true));
+	format.setProperty(kTagProperty, TextUtilities::TagWithAdded(
+		TagWithoutInstantViewMath(format.property(kTagProperty).toString()),
+		unique));
 	cursor.insertText(kObjectReplacement, format);
 }
 
@@ -2129,10 +2051,7 @@ void InputField::updatePalette() {
 	p.setColor(QPalette::HighlightedText, st::historyTextInFgSelected->c);
 	_inner->setPalette(p);
 
-	_defaultCharFormat.merge(PrepareTagFormat(
-		_st,
-		QString(),
-		_instantViewEditorTagsEnabled));
+	_defaultCharFormat.merge(PrepareTagFormat(_st, QString()));
 	auto cursor = textCursor();
 
 	const auto document = _inner->document();
@@ -2150,10 +2069,7 @@ void InputField::updatePalette() {
 
 				auto format = fragment.charFormat();
 				const auto tag = format.property(kTagProperty).toString();
-				const auto updatedFormat = PrepareTagFormat(
-					_st,
-					tag,
-					_instantViewEditorTagsEnabled);
+				const auto updatedFormat = PrepareTagFormat(_st, tag);
 				format.setFont(updatedFormat.font());
 				format.setVerticalAlignment(
 					updatedFormat.verticalAlignment());
@@ -2181,8 +2097,7 @@ void InputField::updatePalette() {
 		format.merge(PrepareTagFormat(
 			_st,
 			TagWithoutCustomEmoji(
-				format.property(kTagProperty).toString()),
-			_instantViewEditorTagsEnabled));
+				format.property(kTagProperty).toString())));
 		cursor.setCharFormat(format);
 		setTextCursor(cursor);
 	}
@@ -3488,7 +3403,6 @@ void InputField::processFormatting(int insertPosition, int insertEnd) {
 		insertEnd,
 		_insertedTags,
 		_insertedTagsReplace,
-		_instantViewEditorTagsEnabled,
 		insertedTagsProcessor);
 	using ActionType = FormattingAction::Type;
 	while (true) {
@@ -3829,16 +3743,12 @@ void InputField::processFormatting(int insertPosition, int insertEnd) {
 					action.intervalStart,
 					action.intervalEnd);
 			} else if (action.type == ActionType::FixPreTag) {
-				cursor.setCharFormat(PrepareTagFormat(
-					_st,
-					blockTag,
-					_instantViewEditorTagsEnabled));
+				cursor.setCharFormat(PrepareTagFormat(_st, blockTag));
 			} else if (action.type == ActionType::RemoveCustomEmoji) {
 				RemoveCustomEmojiTag(
 					_st,
 					document,
 					action.existingTags,
-					_instantViewEditorTagsEnabled,
 					action.intervalStart,
 					action.intervalEnd);
 			} else if (action.type == ActionType::ClearInstantReplace) {
@@ -4652,8 +4562,7 @@ auto InputField::selectionEditLinkData(EditLinkSelection selection) const
 		return (position != selection.till)
 			? CheckFullTextTag(
 				getTextWithTagsPart(position, selection.till),
-				kTagCheckLinkMeta,
-				_instantViewEditorTagsEnabled)
+				kTagCheckLinkMeta)
 			: QString();
 	}();
 	const auto simple = EditLinkData{
@@ -4780,7 +4689,7 @@ TextWithTags InputField::prepareTextStrippingLinks(
 	for (auto i = text.tags.begin(); i != text.tags.end();) {
 		auto all = TextUtilities::SplitTags(i->id);
 		for (auto j = all.begin(); j != all.end();) {
-			if (IsEditableLinkTag(*j, _instantViewEditorTagsEnabled)) {
+			if (IsEditableLinkTag(*j)) {
 				j = all.erase(j);
 			} else {
 				++j;
@@ -5164,10 +5073,9 @@ void InputField::commitInstantReplacement(
 			format.property(kTagProperty).toString()));
 	}
 	if (!unique.isEmpty()) {
-		format.setProperty(kTagProperty, TagWithAddedDroppingConflicts(
+		format.setProperty(kTagProperty, TextUtilities::TagWithAdded(
 			format.property(kTagProperty).toString(),
-			unique,
-			_instantViewEditorTagsEnabled));
+			unique));
 	}
 	cursor.insertText(replacement, format);
 }
@@ -5298,10 +5206,7 @@ auto InputField::addMarkdownTag(TextRange range, const QString &tag)
 			if (existing.offset > filled) {
 				tags.push_back({ filled, existing.offset - filled, tag });
 			}
-			existing.id = TagWithAddedDroppingConflicts(
-				existing.id,
-				tag,
-				_instantViewEditorTagsEnabled);
+			existing.id = TextUtilities::TagWithAdded(existing.id, tag);
 			tags.push_back(std::move(existing));
 			filled = existing.offset + existing.length;
 		}
@@ -5474,7 +5379,7 @@ void InputField::commitMarkdownLinkEdit(
 		const TextWithTags &textWithTags,
 		const QString &link) {
 	if (textWithTags.text.isEmpty()
-		|| !IsEditableLinkTag(link, _instantViewEditorTagsEnabled)
+		|| !IsEditableLinkTag(link)
 		|| !_editLinkCallback) {
 		return;
 	}
@@ -5486,15 +5391,10 @@ void InputField::commitMarkdownLinkEdit(
 		auto i = tags.begin();
 		while (from < till) {
 			while (i != tags.end() && i->offset <= from) {
-				const auto id = _instantViewEditorTagsEnabled
-					? TagWithoutInstantViewMath(i->id)
-					: i->id;
-				auto all = TextUtilities::SplitTags(id);
+				auto all = TextUtilities::SplitTags(i->id);
 				auto j = all.begin();
 				for (; j != all.end(); ++j) {
-					if (IsEditableLinkTag(
-							*j,
-							_instantViewEditorTagsEnabled)) {
+					if (IsEditableLinkTag(*j)) {
 						*j = link;
 						break;
 					}
@@ -5676,8 +5576,7 @@ bool InputField::revertFormatReplace() {
 			format.merge(PrepareTagFormat(
 				_st,
 				TagWithoutCustomEmoji(
-					current.property(kTagProperty).toString()),
-				_instantViewEditorTagsEnabled));
+					current.property(kTagProperty).toString())));
 			format.setProperty(kReplaceTagId, current.property(kReplaceTagId));
 			replaceCursor.insertText(what.toString(), format);
 			return true;
@@ -5765,15 +5664,11 @@ void InputField::contextMenuEventInner(QContextMenuEvent *e) {
 	// and show exactly one PopupMenu once every deferral has completed.
 	struct State {
 		int pending = 1;
-		std::vector<Fn<void(not_null<PopupMenu*>)>> setups;
 	};
 	const auto state = std::make_shared<State>();
 	const auto globalPos = e->globalPos();
 	const auto show = crl::guard(this, [=] {
 		_contextMenu = base::make_unique_q<PopupMenu>(this, menu, _st.menu);
-		for (const auto &setup : state->setups) {
-			setup(_contextMenu.get());
-		}
 		QObject::connect(_contextMenu.get(), &QObject::destroyed, [=] {
 		});
 		_contextMenu->popup(globalPos);
@@ -5781,9 +5676,6 @@ void InputField::contextMenuEventInner(QContextMenuEvent *e) {
 	auto request = ContextMenuRequest{
 		.menu = menu,
 		.event = e,
-		.customizePopupMenu = [=](Fn<void(not_null<PopupMenu*>)> setup) {
-			state->setups.push_back(std::move(setup));
-		},
 		.awaitAsyncWork = [=]() -> Fn<void()> {
 			++state->pending;
 			return [=] {
@@ -5969,8 +5861,7 @@ void InputField::insertFromMimeDataInner(const QMimeData *source) {
 		}
 		if (source->hasHtml() && !_markdownEnabledState.disabled()) {
 			if (auto parsed = TextUtilities::TextWithTagsFromHtml(
-					source->html(),
-					_instantViewEditorTagsEnabled)) {
+					source->html())) {
 				if (!HtmlTextMatchesPlainTextStart(
 						parsed->text,
 						source->text())) {
@@ -6180,12 +6071,12 @@ void AddLengthLimitLabel(
 	}, warning->lifetime());
 	const auto updatePosition = options.customUpdatePosition
 		? options.customUpdatePosition
-		: [=, added = options.limitLabelTop](QSize parent, QSize label) {
+		: [=](QSize parent, QSize label) {
 			// Baseline alignment.
 			const auto top = field->st().textMargins.top()
 				+ field->st().style.font->ascent
 				- st::defaultInputFieldLimit.style.font->ascent;
-			return QPoint(parent.width() - label.width(), top + added);
+			return QPoint(parent.width() - label.width(), top);
 		};
 	rpl::combine(
 		parent->sizeValue(),

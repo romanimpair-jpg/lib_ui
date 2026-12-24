@@ -177,8 +177,6 @@ private:
 	int _minHeight = 0;
 	int _maxHeight = 0;
 	int _desiredHeight = 0;
-	int _animateHeightFrom = 0;
-	Ui::Animations::Simple _heightAnimation;
 
 	object_ptr<Ui::RpWidget> _pinnedToTopContent = { nullptr };
 	object_ptr<Ui::RpWidget> _pinnedToBottomContent = { nullptr };

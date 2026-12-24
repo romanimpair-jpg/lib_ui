@@ -52,7 +52,6 @@ struct Config {
 	ClickHandlerFilter filter;
 	int maxlines = 16;
 	bool singleline = false;
-	bool similarLines = false;
 
 	// Custom way of composing any content.
 	object_ptr<RpWidget> content = { nullptr };
@@ -76,7 +75,6 @@ struct Config {
 
 	not_null<const style::Toast*> st = &st::defaultMultilineToast;
 	RectPart attach = RectPart::None;
-	rpl::producer<int> addToAttachSide;
 
 	bool dark = false;
 	bool adaptive = false;

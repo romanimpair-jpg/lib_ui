@@ -246,7 +246,6 @@ private:
 	void enterEventHook(QEnterEvent *e) override;
 	void leaveEventHook(QEvent *e) override;
 	bool handleWheelEvent(not_null<QWheelEvent*> e, bool touch = false);
-	bool requestBottomContent(int delta);
 	void handleTouchEvent(QTouchEvent *e);
 
 	void updateState();
@@ -271,12 +270,9 @@ private:
 	void touchDeaccelerate(int32 elapsed);
 
 	struct AccumulatedParts {
-		int base = 0;
 		int relative = 0;
 	};
 	[[nodiscard]] AccumulatedParts computeAccumulatedParts() const;
-	[[nodiscard]] int currentOverscrollDefault() const;
-	[[nodiscard]] int currentOverscrollDefaultAccumulated() const;
 	[[nodiscard]] int overscrollFromAccumulated(
 		int side,
 		int accumulated) const;
@@ -290,7 +286,6 @@ private:
 	[[nodiscard]] bool overscrollSpringSide(int side) const;
 	[[nodiscard]] bool overscrollPullSide(int side) const;
 	[[nodiscard]] float64 overscrollPullDistance(int side) const;
-	[[nodiscard]] bool overscrollCollapsing() const;
 	void trackWheelVelocity(
 		Qt::ScrollPhase phase,
 		int delta,
@@ -333,22 +328,18 @@ private:
 	bool _dirtyState : 1 = false;
 	bool _overscrollReturning : 1 = false;
 	bool _wheelDirectionLocked : 1 = false;
-	bool _insideBottomContentRequest : 1 = false;
 
 	Fn<bool(not_null<QWheelEvent*>)> _customWheelProcess;
 	Fn<bool(not_null<QTouchEvent*>)> _customTouchProcess;
 	Fn<bool(QPoint, Qt::ScrollPhase)> _crossAxisWheelProcess;
 	ScrollDirectionLock _wheelDirectionLock;
 	int _overscroll = 0;
-	int _overscrollDefaultFrom = 0;
-	int _overscrollDefaultTill = 0;
 	OverscrollType _overscrollTypeFrom = OverscrollType::Real;
 	OverscrollType _overscrollTypeTill = OverscrollType::Real;
 	int _overscrollPullFrom = 0;
 	int _overscrollPullTill = 0;
 	Fn<bool()> _overscrollAllowFrom;
 	Fn<bool()> _overscrollAllowTill;
-	Fn<bool()> _bottomContentRequest;
 	std::optional<QColor> _overscrollBg;
 	Ui::Animations::Simple _overscrollReturnAnimation;
 	rpl::variable<Position> _position;
@@ -360,7 +351,6 @@ private:
 	bool _lastWheelPhaseMomentum = false;
 	int _pendingOverscrollDelta = 0;
 	int _springSide = 0;
-	int _springTarget = 0;
 	float64 _springX0 = 0.;
 	float64 _springV0 = 0.;
 	float64 _springPeakTime = 0.;

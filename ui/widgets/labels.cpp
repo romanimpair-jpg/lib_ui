@@ -270,9 +270,6 @@ void FlatLabel::init() {
 
 void FlatLabel::textUpdated() {
 	accessibilityNameChanged();
-	if (_skipBlockWidth > 0 && _skipBlockHeight > 0) {
-		_text.updateSkipBlock(_skipBlockWidth, _skipBlockHeight);
-	}
 	refreshSize();
 	setMouseTracking(_selectable || _text.hasLinks());
 	setAttribute(Qt::WA_AcceptTouchEvents, _selectable);

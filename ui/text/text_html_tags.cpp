@@ -163,7 +163,6 @@ struct ParseState {
 	bool pendingWhitespace = false;
 	QString pendingWhitespaceTagId;
 	bool removedRedundantLinks = false;
-	bool richFormatting = false;
 };
 
 struct HtmlTagCounts {
@@ -1052,16 +1051,12 @@ void AppendEscaped(QString &result, QStringView text, bool preserveNewlines) {
 }
 
 [[nodiscard]] QString ValidatedHref(
-		const std::vector<HtmlAttribute> &attributes,
-		bool allowAnchorLinks) {
+		const std::vector<HtmlAttribute> &attributes) {
 	const auto value = AttributeValue(attributes, u"href"_q);
 	if (!value) {
 		return QString();
 	}
 	const auto href = value->trimmed();
-	if (allowAnchorLinks && href.size() > 1 && href[0] == '#') {
-		return href;
-	}
 	if (!Ui::InputField::IsValidMarkdownLink(href)
 		|| TextUtilities::IsMentionLink(href)) {
 		return QString();
@@ -1880,9 +1875,7 @@ void ProcessTag(
 				state.active.links.pop_back();
 			}
 		} else {
-			const auto href = ValidatedHref(
-				attributes,
-				state.richFormatting);
+			const auto href = ValidatedHref(attributes);
 			state.active.links.push_back(href);
 			state.openAnchors.push_back({ href });
 		}
@@ -1911,11 +1904,9 @@ void ProcessTag(
 			if (styleInputTag) {
 				ApplyImpliedStyleTag(delta, *inputTag);
 			}
-			if (!state.richFormatting) {
-				delta.subscript = false;
-				delta.superscript = false;
-				delta.marked = false;
-			}
+			delta.subscript = false;
+			delta.superscript = false;
+			delta.marked = false;
 			ResolveStyleDelta(delta);
 			ApplyStyleDelta(state.active, delta, false);
 			state.styledElements.push(name, delta);
@@ -2017,11 +2008,9 @@ void ScanHtml(QStringView html, Text &&text, Tag &&tag) {
 [[nodiscard]] ParsedFragment ParseFragment(
 		QStringView html,
 		const StyleDelta &outer = {},
-		const StyleClasses *classes = nullptr,
-		bool richFormatting = false) {
+		const StyleClasses *classes = nullptr) {
 	auto state = ParseState();
 	state.classes = classes;
-	state.richFormatting = richFormatting;
 	auto resolvedOuter = outer;
 	ResolveStyleDelta(resolvedOuter);
 	ApplyStyleDelta(state.active, resolvedOuter, false);
@@ -2273,11 +2262,9 @@ QString TextForMimeDataToHtml(const TextForMimeData &text) {
 	return u"<html><body>"_q + result + u"</body></html>"_q;
 }
 
-std::optional<TextWithTags> TextWithTagsFromHtml(
-		QStringView html,
-		bool richFormatting) {
+std::optional<TextWithTags> TextWithTagsFromHtml(QStringView html) {
 	const auto classes = ParseStyleClasses(html);
-	auto parsed = ParseFragment(html, {}, &classes, richFormatting);
+	auto parsed = ParseFragment(html, {}, &classes);
 	if (parsed.text.tags.isEmpty() && !parsed.removedRedundantLinks) {
 		return std::nullopt;
 	}

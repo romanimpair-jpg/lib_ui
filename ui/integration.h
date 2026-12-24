@@ -40,8 +40,6 @@ public:
 	static bool Exists();
 
 	virtual void postponeCall(FnMut<void()> &&callable) = 0;
-	virtual void registerLeaveSubscription(not_null<QWidget*> widget) = 0;
-	virtual void unregisterLeaveSubscription(not_null<QWidget*> widget) = 0;
 
 	[[nodiscard]] virtual QString emojiCacheFolder() = 0;
 	[[nodiscard]] virtual QString fontsCacheFolder() = 0;

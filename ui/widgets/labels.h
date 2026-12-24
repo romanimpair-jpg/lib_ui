@@ -263,8 +263,6 @@ private:
 	bool _breakEverywhere = false;
 	bool _elisionMiddle = false;
 	bool _tryMakeSimilarLines = false;
-	int _skipBlockWidth = 0;
-	int _skipBlockHeight = 0;
 	std::span<Text::SpecialColor> _colors;
 
 	style::cursor _cursor = style::cur_default;

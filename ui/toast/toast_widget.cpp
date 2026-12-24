@@ -58,7 +58,6 @@ namespace {
 	const auto raw = result.data();
 
 	raw->lifetime().add(std::move(lifetime));
-	raw->setTryMakeSimilarLines(config.similarLines);
 	auto context = config.textContext;
 	context.repaint = [raw] { raw->update(); };
 	raw->setMarkedText(ComputeText(config), context);
@@ -415,9 +414,6 @@ Widget::Widget(QWidget *parent, Config &&config)
 , _st(config.st)
 , _roundRect(_st->radius, st::toastBg)
 , _attach(config.attach)
-, _addToAttach(config.addToAttachSide
-	? std::move(config.addToAttachSide)
-	: rpl::single(0))
 , _content(MakeContent(this, config))
 , _adaptive(config.adaptive) {
 	if (HasLinksOrSpoilers(config.text) || config.acceptinput) {
@@ -426,9 +422,7 @@ Widget::Widget(QWidget *parent, Config &&config)
 		setAttribute(Qt::WA_TransparentForMouseEvents);
 	}
 
-	_addToAttach.value() | rpl::on_next([=]() {
-		parentResized();
-	}, lifetime());
+	parentResized();
 
 	crl::on_main_update_requests(
 	) | rpl::on_next([=]() {
@@ -479,30 +473,29 @@ void Widget::updateGeometry() {
 			return anim::interpolate(from, to, level);
 		};
 		setGeometry(rect.translated([&] {
-			const auto add = _addToAttach.current();
 			switch (_attach) {
 			case RectPart::None:
 				return middle;
 			case RectPart::Left:
 				return QPoint(
-					interpolated(-width, _st->margin.left() + add),
+					interpolated(-width, _st->margin.left()),
 					middle.y());
 			case RectPart::Top:
 				return QPoint(
 					middle.x(),
-					interpolated(-height, _st->margin.top() + add));
+					interpolated(-height, _st->margin.top()));
 			case RectPart::Right:
 				return QPoint(
 					full.x() - interpolated(
 						0,
-						width + _st->margin.right() + add),
+						width + _st->margin.right()),
 					middle.y());
 			case RectPart::Bottom:
 				return QPoint(
 					middle.x(),
 					full.y() - interpolated(
 						0,
-						height + _st->margin.bottom() + add));
+						height + _st->margin.bottom()));
 			}
 			Unexpected("Slide side in Toast::Widget::updateGeometry.");
 		}()));

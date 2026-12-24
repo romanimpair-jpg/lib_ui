@@ -63,16 +63,10 @@ void GenericBox::prepare() {
 }
 
 void GenericBox::updateDimensions() {
-	const auto target = std::clamp(
+	const auto height = std::clamp(
 		_desiredHeight,
 		_minHeight,
 		_maxHeight ? _maxHeight : std::max(_minHeight, _desiredHeight));
-	const auto height = _heightAnimation.animating()
-		? anim::interpolate(
-			_animateHeightFrom,
-			target,
-			_heightAnimation.value(1.))
-		: target;
 	setDimensions(width(), height, true);
 }
 

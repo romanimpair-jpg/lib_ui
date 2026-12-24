@@ -269,7 +269,6 @@ public:
 	struct ContextMenuRequest {
 		not_null<QMenu*> menu;
 		not_null<QContextMenuEvent*> event;
-		Fn<void(Fn<void(not_null<PopupMenu*>)>)> customizePopupMenu;
 		Fn<Fn<void()>()> awaitAsyncWork;
 	};
 	using ContextMenuHook = Fn<void(ContextMenuRequest)>;
@@ -286,9 +285,6 @@ public:
 		rpl::producer<bool> systemTextReplacesEnabled = {});
 	void setMarkdownReplacesEnabled(bool enabled);
 	void setMarkdownReplacesEnabled(rpl::producer<MarkdownEnabledState> enabled);
-	[[nodiscard]] bool instantViewEditorTagsEnabled() const {
-		return _instantViewEditorTagsEnabled;
-	}
 	void addContextMenuHook(ContextMenuHook hook);
 	void commitInstantReplacement(
 		int from,
@@ -641,7 +637,6 @@ private:
 	SubmitSettings _submitSettings = SubmitSettings::Enter;
 	MarkdownEnabledState _markdownEnabledState;
 	EditLinkItems _editLinkItems = EditLinkItems::LinkAndDate;
-	bool _instantViewEditorTagsEnabled = false;
 	bool _performingUndoRedo = false;
 	bool _insertedTagsDelayClear = false;
 	bool _inHeightCheck = false;
@@ -720,7 +715,6 @@ struct LengthLimitLabelOptions {
 	std::optional<int> customThreshold = std::nullopt;
 	Fn<QPoint(QSize parent, QSize label)> customUpdatePosition;
 	Fn<int()> customCharactersCount;
-	int limitLabelTop = 0;
 };
 void AddLengthLimitLabel(
 	not_null<InputField*> field,
