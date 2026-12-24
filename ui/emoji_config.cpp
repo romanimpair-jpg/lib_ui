@@ -898,17 +898,6 @@ void Instance::pushSprite(QImage &&data) {
 	_sprites.back().setDevicePixelRatio(style::DevicePixelRatio());
 }
 
-const std::shared_ptr<UniversalImages> &SourceImages() {
-	return Universal;
-}
-
-void ClearSourceImages(const std::shared_ptr<UniversalImages> &images) {
-	if (images == Universal) {
-		CanClearUniversal = true;
-		ClearUniversalChecked();
-	}
-}
-
 void ReplaceSourceImages(std::shared_ptr<UniversalImages> images) {
 	Expects(images != nullptr);
 

@@ -75,14 +75,10 @@ public:
 	[[nodiscard]] QRect innerGeometry() const;
 
 	void toggleFullScreen(bool fullscreen);
-	void allowChildFullScreenControls(bool allow);
 	[[nodiscard]] rpl::producer<bool> fullScreenValue() const;
 	[[nodiscard]] QMargins computePadding() const;
 
 	void setHideOnDeactivate(bool hideOnDeactivate);
-	void setAnchorData(
-		std::optional<QRect> geometry,
-		Platform::ForeignParent transientParent);
 	void showAndActivate();
 	int hideGetDuration();
 
@@ -107,7 +103,6 @@ public:
 	[[nodiscard]] rpl::producer<> closeRequests() const;
 	[[nodiscard]] rpl::producer<> closeEvents() const;
 	void setBackAllowed(bool allowed);
-	void setCloseAllowed(bool allowed);
 
 	void updateBackToggled();
 
@@ -220,7 +215,6 @@ private:
 	std::unique_ptr<FullScreenButton> _fsClose;
 	std::unique_ptr<FullScreenButton> _fsMenuToggle;
 	std::unique_ptr<FadeWrapScaled<FullScreenButton>> _fsBack;
-	bool _fsAllowChildControls = false;
 
 	rpl::event_stream<> _synteticBackRequests;
 	rpl::event_stream<> _userCloseRequests;
@@ -231,7 +225,6 @@ private:
 	bool _hideOnDeactivate = false;
 	bool _useTransparency = true;
 	bool _backAllowed = false;
-	bool _closeAllowed = true;
 	style::margins _padding;
 
 	bool _dragging = false;

@@ -130,7 +130,6 @@ public:
 
 	[[nodiscard]] not_null<Ui::VerticalLayout*> verticalLayout();
 
-	void animateHeightFrom(int wasHeight);
 
 	using BoxContent::setNoContentMargin;
 

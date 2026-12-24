@@ -149,7 +149,6 @@ public:
 	void setBreakEverywhere(bool breakEverywhere);
 	void setElisionMiddle(bool elisionMiddle);
 	void setTryMakeSimilarLines(bool tryMakeSimilarLines);
-	void setSkipBlock(int width, int height);
 	void setColors(std::span<Text::SpecialColor> colors);
 	enum class WhichAnimationsPaused {
 		None,

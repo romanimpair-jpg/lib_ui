@@ -57,7 +57,6 @@ public:
 	void animate(Fn<void()> update);
 	void jumpToStart(Fn<void()> update);
 	void setCustomEndFrame(int frame);
-	void setCustomStartFrame(int frame);
 
 	void paint(QPainter &p, int x, int y);
 	void paintInCenter(QPainter &p, QRect rect);
@@ -92,7 +91,6 @@ private:
 	mutable int _animationCurrentIndex = 0;
 	bool _colorized = false;
 	int _customEndFrame = -1;
-	int _customStartFrame = -1;
 
 };
 

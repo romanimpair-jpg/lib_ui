@@ -144,14 +144,5 @@ struct HtmlBlocks {
 [[nodiscard]] std::optional<TextWithTags> TextWithTagsFromHtml(
 	QStringView html,
 	bool richFormatting = false);
-[[nodiscard]] TextWithTags TextWithTagsFromHtmlFragment(QStringView html);
-[[nodiscard]] bool HtmlContainsTable(QStringView html);
-[[nodiscard]] std::optional<HtmlTable> TableFromHtml(
-	QStringView html,
-	const HtmlTableLimits &limits);
-
-[[nodiscard]] std::optional<HtmlBlocks> BlocksFromHtml(
-	QStringView html,
-	const HtmlBlocksLimits &limits);
 
 } // namespace TextUtilities

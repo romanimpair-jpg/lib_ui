@@ -41,7 +41,6 @@ enum class EntityType : uchar {
 	MentionName,
 	CustomEmoji,
 	BotCommand,
-	MediaTimestamp,
 	Colorized, // Senders in chat list, attachments in chat list, etc.
 	Phone,
 	BankCard,

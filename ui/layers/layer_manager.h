@@ -42,10 +42,6 @@ public:
 	void raise();
 	bool setFocus();
 
-	[[nodiscard]] rpl::producer<bool> layerShownValue() const {
-		return _layerShown.value();
-	}
-
 	[[nodiscard]] not_null<Ui::RpWidget*> toastParent() const {
 		return _widget;
 	}

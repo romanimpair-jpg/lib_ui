@@ -342,20 +342,6 @@ void FlatLabel::setTryMakeSimilarLines(bool tryMakeSimilarLines) {
 	_tryMakeSimilarLines = tryMakeSimilarLines;
 }
 
-void FlatLabel::setSkipBlock(int width, int height) {
-	if (_skipBlockWidth == width && _skipBlockHeight == height) {
-		return;
-	}
-	_skipBlockWidth = width;
-	_skipBlockHeight = height;
-	if (width > 0 && height > 0) {
-		_text.updateSkipBlock(width, height);
-	} else {
-		_text.removeSkipBlock();
-	}
-	refreshSize();
-}
-
 void FlatLabel::setColors(std::span<Text::SpecialColor> colors) {
 	_colors = colors;
 	update();

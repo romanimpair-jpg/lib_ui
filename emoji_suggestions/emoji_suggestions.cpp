@@ -425,9 +425,5 @@ std::vector<Suggestion> GetSuggestions(utf16string query) {
 	return Completer(query).resolve();
 }
 
-int GetSuggestionMaxLength() {
-	return internal::kReplacementMaxLength;
-}
-
 } // namespace Emoji
 } // namespace Ui

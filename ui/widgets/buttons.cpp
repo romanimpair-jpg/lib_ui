@@ -360,16 +360,6 @@ void RoundButton::setBrushOverride(std::optional<QBrush> brush) {
 	update();
 }
 
-void RoundButton::setRippleOverride(std::optional<QColor> color) {
-	_rippleOverride = std::move(color);
-	update();
-}
-
-void RoundButton::setPenOverride(std::optional<QPen> pen) {
-	_penOverride = std::move(pen);
-	update();
-}
-
 void RoundButton::setTextFgOverride(std::optional<QColor> textFg) {
 	_textFgOverride = std::move(textFg);
 	update();
@@ -487,12 +477,12 @@ void RoundButton::paintEvent(QPaintEvent *e) {
 		if (_fullRadius) {
 			const auto radius = rounded.height() / 2;
 			PainterHighQualityEnabler hq(p);
-			p.setPen(_penOverride ? *_penOverride : Qt::NoPen);
+			p.setPen(Qt::NoPen);
 			p.setBrush(_brushOverride ? *_brushOverride : rect.color()->b);
 			p.drawRoundedRect(fill, radius, radius);
 		} else if (_cornerRadii) {
 			auto hq = PainterHighQualityEnabler(p);
-			p.setPen(_penOverride ? *_penOverride : Qt::NoPen);
+			p.setPen(Qt::NoPen);
 			p.setBrush(_brushOverride ? *_brushOverride : rect.color()->b);
 			p.drawPath(
 				ComplexRoundedRectPath(
@@ -503,7 +493,7 @@ void RoundButton::paintEvent(QPaintEvent *e) {
 					(*_cornerRadii)[3]));
 		} else if (_brushOverride) {
 			PainterHighQualityEnabler hq(p);
-			p.setPen(_penOverride ? *_penOverride : Qt::NoPen);
+			p.setPen(Qt::NoPen);
 			p.setBrush(*_brushOverride);
 			const auto radius = _st.radius ? _st.radius : st::buttonRadius;
 			p.drawRoundedRect(fill, radius, radius);
@@ -511,9 +501,6 @@ void RoundButton::paintEvent(QPaintEvent *e) {
 			rect.paint(p, fill);
 		}
 	};
-	if (_penOverride && !_rippleOverride) {
-		paintRipple(p, rounded.topLeft());
-	}
 	drawRect(_roundRect);
 
 	auto over = isOver();
@@ -522,12 +509,7 @@ void RoundButton::paintEvent(QPaintEvent *e) {
 		drawRect(_roundRectOver);
 	}
 
-	if (!_penOverride || _rippleOverride) {
-		paintRipple(
-			p,
-			rounded.topLeft(),
-			_rippleOverride ? &*_rippleOverride : nullptr);
-	}
+	paintRipple(p, rounded.topLeft());
 
 	const auto textTop = _st.padding.top() + _st.textTop;
 	auto textLeft = _st.padding.left()

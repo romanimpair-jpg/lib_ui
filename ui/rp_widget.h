@@ -568,22 +568,5 @@ struct VisibleRange {
 
 	friend inline bool operator==(VisibleRange, VisibleRange) = default;
 };
-class VisibleRangeWidget final : public RpWidget {
-public:
-	using RpWidget::RpWidget;
-
-	[[nodiscard]] rpl::producer<VisibleRange> visibleRange() const {
-		return _visibleRange.value();
-	}
-private:
-	void visibleTopBottomUpdated(
-			int visibleTop,
-			int visibleBottom) override {
-		_visibleRange = VisibleRange{ visibleTop, visibleBottom };
-	}
-
-	rpl::variable<VisibleRange> _visibleRange;
-
-};
 
 } // namespace Ui

@@ -2057,7 +2057,7 @@ std::vector<InputField::MarkdownAction> InputField::MarkdownActionsNotes() {
 }
 
 void InputField::setupMarkdownShortcuts() {
-	for (const auto &action : (_markdownSet == MarkdownSet::Notes ? MarkdownActionsNotes() : MarkdownActions())) {
+	for (const auto &action : MarkdownActions()) {
 		auto shortcut = std::make_unique<QShortcut>(
 			action.sequence,
 			_inner.get(),
@@ -2069,13 +2069,6 @@ void InputField::setupMarkdownShortcuts() {
 		});
 		_markdownShortcuts.push_back(std::move(shortcut));
 	}
-}
-
-void InputField::setMarkdownSet(MarkdownSet set) {
-	_markdownSet = set;
-
-	_markdownShortcuts.clear();
-	setupMarkdownShortcuts();
 }
 
 bool InputField::executeMarkdownAction(MarkdownAction action) {
@@ -2126,10 +2119,6 @@ void InputField::scrollTo(int top) {
 
 bool InputField::menuShown() const {
 	return _contextMenu != nullptr;
-}
-
-rpl::producer<bool> InputField::menuShownValue() const {
-	return _menuShownChanges.events_starting_with(menuShown());
 }
 
 void InputField::setPreCache(Fn<not_null<Text::QuotePaintCache*>()> make) {
@@ -2261,15 +2250,6 @@ void InputField::setMarkdownReplacesEnabled(
 			}
 		}
 	}, lifetime());
-}
-
-void InputField::setInstantViewEditorTagsEnabled(bool enabled) {
-	if (_instantViewEditorTagsEnabled == enabled) {
-		return;
-	}
-	_instantViewEditorTagsEnabled = enabled;
-	updatePalette();
-	handleContentsChanged();
 }
 
 void InputField::setTagMimeProcessor(Fn<QString(QStringView)> processor) {
@@ -3481,14 +3461,6 @@ QString InputField::getTextPart(
 	return result;
 }
 
-bool InputField::isUndoAvailable() const {
-	return _undoAvailable;
-}
-
-bool InputField::isRedoAvailable() const {
-	return _redoAvailable;
-}
-
 void InputField::undo() {
 	performUndoRedo(false);
 }
@@ -4677,7 +4649,7 @@ bool InputField::handleMarkdownKey(QKeyEvent *e) {
 		const auto events = QKeySequence(searchKey);
 		return sequence.matches(events) == QKeySequence::ExactMatch;
 	};
-	for (const auto &action : (_markdownSet == MarkdownSet::Notes ? MarkdownActionsNotes() : MarkdownActions())) {
+	for (const auto &action : MarkdownActions()) {
 		if (matches(action.sequence)) {
 			return executeMarkdownAction(action);
 		}
@@ -4812,97 +4784,6 @@ auto InputField::editLinkSelection(QContextMenuEvent *e) const
 		cursor.selectionStart(),
 		cursor.selectionEnd()
 	};
-}
-
-InputFieldTextRange InputField::selectionEditMarkdownTagRange(
-		InputFieldTextRange selection,
-		const QString &tag) const {
-	if (tag.isEmpty() || !selection.empty()) {
-		return selection;
-	}
-	const auto position = (selection.from > 0)
-		? (selection.from - 1)
-		: selection.from;
-
-	struct State {
-		QTextBlock block;
-		QTextBlock::iterator i;
-	};
-	const auto document = _inner->document();
-	const auto skipInvalid = [&](State &state) {
-		if (state.block == document->end()) {
-			return false;
-		}
-		while (state.i.atEnd()) {
-			state.block = state.block.next();
-			if (state.block == document->end()) {
-				return false;
-			}
-			state.i = state.block.begin();
-		}
-		return true;
-	};
-	const auto moveToNext = [&](State &state) {
-		Expects(state.block != document->end());
-		Expects(!state.i.atEnd());
-
-		++state.i;
-	};
-	const auto moveToPrevious = [&](State &state) {
-		Expects(state.block != document->end());
-		Expects(!state.i.atEnd());
-
-		while (state.i == state.block.begin()) {
-			if (state.block == document->begin()) {
-				state.block = document->end();
-				return false;
-			}
-			state.block = state.block.previous();
-			state.i = state.block.end();
-		}
-		--state.i;
-		return true;
-	};
-	const auto stateTagHasMatch = [&](const State &state) {
-		const auto format = state.i.fragment().charFormat();
-		return TextUtilities::SplitTags(
-			format.property(kTagProperty).toString()).contains(tag);
-	};
-	const auto stateStart = [&](const State &state) {
-		return state.i.fragment().position();
-	};
-	const auto stateEnd = [&](const State &state) {
-		const auto fragment = state.i.fragment();
-		return fragment.position() + fragment.length();
-	};
-	auto state = State{ document->findBlock(position) };
-	if (state.block != document->end()) {
-		state.i = state.block.begin();
-	}
-	for (; skipInvalid(state); moveToNext(state)) {
-		const auto fragmentStart = stateStart(state);
-		const auto fragmentEnd = stateEnd(state);
-		if (fragmentEnd <= position) {
-			continue;
-		} else if (fragmentStart > position) {
-			break;
-		}
-		if (stateTagHasMatch(state)) {
-			auto from = fragmentStart;
-			auto till = fragmentEnd;
-			auto copy = state;
-			while (moveToPrevious(copy) && stateTagHasMatch(copy)) {
-				from = stateStart(copy);
-			}
-			while (skipInvalid(state) && stateTagHasMatch(state)) {
-				till = stateEnd(state);
-				moveToNext(state);
-			}
-			return { from, till };
-		}
-		break;
-	}
-	return selection;
 }
 
 TextWithTags InputField::prepareTextStrippingLinks(
@@ -5676,28 +5557,6 @@ void InputField::commitMarkdownLinkEdit(
 	_correcting = false;
 }
 
-void InputField::commitMarkdownTagEdit(
-		InputFieldTextRange range,
-		const QString &tag,
-		const QString &text) {
-	if (tag.isEmpty() || text.isEmpty()) {
-		return;
-	}
-	_reverseMarkdownReplacement = false;
-	_insertedTagsAreFromMime = false;
-	finishMarkdownTagChange(TextRange{
-		range.from,
-		range.till,
-	}, PrepareForInsert(TextWithTags{
-		.text = text,
-		.tags = { TextWithTags::Tag{
-			.offset = 0,
-			.length = int(text.size()),
-			.id = tag,
-		} },
-	}));
-}
-
 bool InputField::isMarkdownTagActive(const QString &tag) const {
 	if (tag.isEmpty()) {
 		return false;
@@ -5766,79 +5625,6 @@ QString InputField::selectionMarkdownTagForToggle(const QString &tag) const {
 	return (leftForBlock && rightForBlock && !singleLine())
 		? kTagPre
 		: kTagCode;
-}
-
-void InputField::toggleCurrentMarkdownTag(const QString &tag) {
-	if (tag.isEmpty()) {
-		return;
-	}
-	_reverseMarkdownReplacement = false;
-	_insertedTagsAreFromMime = false;
-	const auto cursor = textCursor();
-	if (cursor.hasSelection()) {
-		toggleSelectionMarkdown(tag);
-		Integration::Instance().textActionsUpdated();
-		return;
-	}
-	const auto currentTag = TagWithoutCustomEmoji(
-		cursor.charFormat().property(kTagProperty).toString());
-	const auto updatedTag = isMarkdownTagActive(tag)
-		? TextUtilities::TagWithRemoved(currentTag, tag)
-		: TagWithAddedDroppingConflicts(
-			currentTag,
-			tag,
-			_instantViewEditorTagsEnabled);
-	auto format = _defaultCharFormat;
-	format.merge(PrepareTagFormat(
-		_st,
-		updatedTag,
-		_instantViewEditorTagsEnabled));
-	_defaultCharFormat = format;
-	auto updatedCursor = cursor;
-	updatedCursor.setCharFormat(format);
-	setTextCursor(updatedCursor);
-	Integration::Instance().textActionsUpdated();
-}
-
-void InputField::clearCurrentMarkdown() {
-	_reverseMarkdownReplacement = false;
-	_insertedTagsAreFromMime = false;
-	const auto cursor = textCursor();
-	if (cursor.hasSelection()) {
-		clearSelectionMarkdown();
-		Integration::Instance().textActionsUpdated();
-		return;
-	}
-	auto format = _defaultCharFormat;
-	format.merge(PrepareTagFormat(
-		_st,
-		QString(),
-		_instantViewEditorTagsEnabled));
-	_defaultCharFormat = format;
-	auto updatedCursor = cursor;
-	updatedCursor.setCharFormat(format);
-	setTextCursor(updatedCursor);
-	Integration::Instance().textActionsUpdated();
-}
-
-bool InputField::hasCurrentMarkdownLink() const {
-	if (editLinkItems() != EditLinkItems::LinkAndDate) {
-		return false;
-	}
-	const auto cursor = textCursor();
-	const auto selection = EditLinkSelection{
-		.from = cursor.selectionStart(),
-		.till = cursor.selectionEnd(),
-	};
-	return !selectionEditLinkData(selection).link.isEmpty();
-}
-
-void InputField::editCurrentMarkdownLink() {
-	const auto cursor = textCursor();
-	editMarkdownLink({
-		cursor.selectionStart(),
-		cursor.selectionEnd(),
-	});
 }
 
 void InputField::toggleSelectionMarkdown(const QString &tag) {
@@ -6115,34 +5901,26 @@ void InputField::addMarkdownActions(
 		});
 	};
 
-	if (_markdownSet == MarkdownSet::Notes) {
-		addtag(integration.phraseFormattingBold(), QKeySequence::Bold, kTagBold);
-		addtag(integration.phraseFormattingItalic(), QKeySequence::Italic, kTagItalic);
-		addtag(integration.phraseFormattingUnderline(), QKeySequence::Underline, kTagUnderline);
-		addtag(integration.phraseFormattingStrikeOut(), kStrikeOutSequence, kTagStrikeOut);
-		addtag(integration.phraseFormattingSpoiler(), kSpoilerSequence, kTagSpoiler);
-	} else {
-		addtag(integration.phraseFormattingBold(), QKeySequence::Bold, kTagBold);
-		addtag(integration.phraseFormattingItalic(), QKeySequence::Italic, kTagItalic);
-		addtag(integration.phraseFormattingUnderline(), QKeySequence::Underline, kTagUnderline);
-		addtag(integration.phraseFormattingStrikeOut(), kStrikeOutSequence, kTagStrikeOut);
-		addtag(integration.phraseFormattingBlockquote(), kBlockquoteSequence, kTagBlockquote);
-		addtag(integration.phraseFormattingMonospace(), kMonospaceSequence, kTagCode);
-		addtag(integration.phraseFormattingSpoiler(), kSpoilerSequence, kTagSpoiler);
+	addtag(integration.phraseFormattingBold(), QKeySequence::Bold, kTagBold);
+	addtag(integration.phraseFormattingItalic(), QKeySequence::Italic, kTagItalic);
+	addtag(integration.phraseFormattingUnderline(), QKeySequence::Underline, kTagUnderline);
+	addtag(integration.phraseFormattingStrikeOut(), kStrikeOutSequence, kTagStrikeOut);
+	addtag(integration.phraseFormattingBlockquote(), kBlockquoteSequence, kTagBlockquote);
+	addtag(integration.phraseFormattingMonospace(), kMonospaceSequence, kTagCode);
+	addtag(integration.phraseFormattingSpoiler(), kSpoilerSequence, kTagSpoiler);
 
-		if (items != EditLinkItems::None) {
-			submenu->addSeparator();
-			if (items == EditLinkItems::LinkAndDate) {
-				addlink();
-			}
-			const auto dateSelection = editLinkSelection(e);
-			const auto dateData = selectionEditLinkData(dateSelection);
-			const auto overDate = IsCustomDateLink(dateData.link);
-			const auto dateDisabled = !hasText && !overDate;
-			add(integration.phraseFormattingDate(), kEditDateSequence, dateDisabled, [=] {
-				editMarkdownDate(dateSelection);
-			});
+	if (items != EditLinkItems::None) {
+		submenu->addSeparator();
+		if (items == EditLinkItems::LinkAndDate) {
+			addlink();
 		}
+		const auto dateSelection = editLinkSelection(e);
+		const auto dateData = selectionEditLinkData(dateSelection);
+		const auto overDate = IsCustomDateLink(dateData.link);
+		const auto dateDisabled = !hasText && !overDate;
+		add(integration.phraseFormattingDate(), kEditDateSequence, dateDisabled, [=] {
+			editMarkdownDate(dateSelection);
+		});
 	}
 
 	submenu->addSeparator();

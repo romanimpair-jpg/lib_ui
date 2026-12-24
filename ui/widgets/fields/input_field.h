@@ -254,7 +254,6 @@ public:
 	};
 	enum class EditLinkItems : uchar {
 		None,
-		DateOnly,
 		LinkAndDate,
 	};
 	void setEditLinkCallback(
@@ -292,7 +291,6 @@ public:
 		rpl::producer<bool> systemTextReplacesEnabled = {});
 	void setMarkdownReplacesEnabled(bool enabled);
 	void setMarkdownReplacesEnabled(rpl::producer<MarkdownEnabledState> enabled);
-	void setInstantViewEditorTagsEnabled(bool enabled);
 	[[nodiscard]] bool instantViewEditorTagsEnabled() const {
 		return _instantViewEditorTagsEnabled;
 	}
@@ -306,20 +304,9 @@ public:
 		EditLinkSelection selection,
 		const TextWithTags &textWithTags,
 		const QString &link);
-	[[nodiscard]] InputFieldTextRange selectionEditMarkdownTagRange(
-		InputFieldTextRange selection,
-		const QString &tag) const;
-	void commitMarkdownTagEdit(
-		InputFieldTextRange range,
-		const QString &tag,
-		const QString &text);
 	[[nodiscard]] bool isMarkdownTagActive(const QString &tag) const;
 	[[nodiscard]] QString selectionMarkdownTagForToggle(
 		const QString &tag) const;
-	void toggleCurrentMarkdownTag(const QString &tag);
-	void clearCurrentMarkdown();
-	[[nodiscard]] bool hasCurrentMarkdownLink() const;
-	void editCurrentMarkdownLink();
 	[[nodiscard]] static bool IsValidMarkdownLink(QStringView link);
 	[[nodiscard]] static bool IsCustomEmojiLink(QStringView link);
 	[[nodiscard]] static QString CustomEmojiLink(QStringView entityData);
@@ -349,16 +336,8 @@ public:
 	bool hasText() const;
 	void selectAll();
 
-	bool isUndoAvailable() const;
-	bool isRedoAvailable() const;
 	void undo();
 	void redo();
-
-	[[nodiscard]] MarkdownEnabledState markdownEnabledState() const {
-		return _markdownEnabledState;
-	}
-
-	void setMarkdownSet(MarkdownSet set);
 
 	using SubmitSettings = InputSubmitSettings;
 	void setSubmitSettings(SubmitSettings settings);
@@ -415,7 +394,6 @@ public:
 	void setBlockquoteCache(Fn<not_null<Ui::Text::QuotePaintCache*>()> make);
 
 	[[nodiscard]] bool menuShown() const;
-	[[nodiscard]] rpl::producer<bool> menuShownValue() const;
 
 	[[nodiscard]] rpl::producer<> heightChanges() const;
 	[[nodiscard]] rpl::producer<bool> focusedChanges() const;
@@ -671,7 +649,6 @@ private:
 
 	SubmitSettings _submitSettings = SubmitSettings::Enter;
 	MarkdownEnabledState _markdownEnabledState;
-	MarkdownSet _markdownSet = MarkdownSet::All;
 	EditLinkItems _editLinkItems = EditLinkItems::LinkAndDate;
 	bool _instantViewEditorTagsEnabled = false;
 	bool _undoAvailable = false;

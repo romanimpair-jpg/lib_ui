@@ -86,7 +86,5 @@ inline utf16string GetSuggestionEmoji(utf16string replacement) {
 	return internal::GetReplacementEmoji(replacement);
 }
 
-int GetSuggestionMaxLength();
-
 } // namespace Emoji
 } // namespace Ui

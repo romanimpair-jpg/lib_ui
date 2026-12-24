@@ -647,7 +647,6 @@ Table {
 	radius: pixels;
 	labelMinWidth: pixels;
 	labelMaxWidth: double;
-	smallButton: RoundButton;
 	defaultLabel: FlatLabel;
 	defaultValue: FlatLabel;
 }
@@ -788,7 +787,6 @@ defaultTable: Table {
 	border: 1px;
 	radius: 6px;
 	labelMaxWidth: 0.5;
-	smallButton: defaultTableSmallButton;
 	defaultLabel: defaultTableLabel;
 	defaultValue: defaultTableValue;
 }

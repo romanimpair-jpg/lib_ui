@@ -569,9 +569,6 @@ void SeparatePanel::createFullScreenButtons() {
 		_fsMenuToggle = nullptr;
 	}
 	geometryValue() | rpl::on_next([=](QRect geometry) {
-		if (_fsAllowChildControls) {
-			geometry = QRect(QPoint(), size());
-		}
 		const auto shift = st::separatePanelClose.rippleAreaPosition;
 		_fsBack->move(geometry.topLeft() + shift);
 		_fsBack->resize(st::fullScreenPanelBack.width, st::fullScreenPanelBack.height);
@@ -586,10 +583,6 @@ void SeparatePanel::createFullScreenButtons() {
 }
 
 void SeparatePanel::initFullScreenButton(not_null<QWidget*> button) {
-	if (_fsAllowChildControls) {
-		button->show();
-		return;
-	}
 	button->setWindowFlags(Qt::WindowFlags(Qt::FramelessWindowHint)
 		| Qt::BypassWindowManagerHint
 		| Qt::NoDropShadowWindowHint
@@ -770,13 +763,6 @@ rpl::producer<> SeparatePanel::closeEvents() const {
 void SeparatePanel::setBackAllowed(bool allowed) {
 	_backAllowed = allowed;
 	updateBackToggled();
-}
-
-void SeparatePanel::setCloseAllowed(bool allowed) {
-	if (_closeAllowed != allowed) {
-		_closeAllowed = allowed;
-		updateControlsVisibility(_fullscreen.current());
-	}
 }
 
 void SeparatePanel::updateBackToggled() {
@@ -1001,16 +987,6 @@ void SeparatePanel::setHideOnDeactivate(bool hideOnDeactivate) {
 	}
 }
 
-void SeparatePanel::setAnchorData(
-		std::optional<QRect> geometry,
-		Platform::ForeignParent transientParent) {
-	_anchorGeometry = std::move(geometry);
-	if (!SameForeignParent(_transientParent, transientParent)) {
-		_transientParent = std::move(transientParent);
-		Platform::SetForeignTransientParent(this, _transientParent);
-	}
-}
-
 void SeparatePanel::showAndActivate() {
 	if (isHidden()) {
 		while (const auto widget = QApplication::activePopupWidget()) {
@@ -1173,7 +1149,7 @@ void SeparatePanel::updateControlsVisibility(bool fullscreen) {
 	if (_titleBadge) {
 		_titleBadge->setVisible(!fullscreen);
 	}
-	_close->setVisible(_closeAllowed && !fullscreen);
+	_close->setVisible(!fullscreen);
 	if (_menuToggle) {
 		_menuToggle->setVisible(!fullscreen);
 	}
@@ -1380,16 +1356,6 @@ void SeparatePanel::toggleFullScreen(bool fullscreen) {
 		showFullScreen();
 	} else {
 		showNormal();
-	}
-}
-
-void SeparatePanel::allowChildFullScreenControls(bool allow) {
-	if (_fsAllowChildControls == allow) {
-		return;
-	}
-	_fsAllowChildControls = allow;
-	if (_fullscreen.current()) {
-		createFullScreenButtons();
 	}
 }
 

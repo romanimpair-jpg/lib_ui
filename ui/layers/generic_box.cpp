@@ -76,13 +76,6 @@ void GenericBox::updateDimensions() {
 	setDimensions(width(), height, true);
 }
 
-void GenericBox::animateHeightFrom(int wasHeight) {
-	_animateHeightFrom = wasHeight;
-	_heightAnimation.start([=] {
-		updateDimensions();
-	}, 0., 1., st::slideWrapDuration);
-}
-
 void GenericBox::addSkip(int height) {
 	addRow(object_ptr<Ui::FixedHeightWidget>(this, height));
 }

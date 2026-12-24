@@ -177,8 +177,5 @@ private:
 
 };
 
-[[nodiscard]] const std::shared_ptr<UniversalImages> &SourceImages();
-void ClearSourceImages(const std::shared_ptr<UniversalImages> &images);
-
 } // namespace Emoji
 } // namespace Ui

@@ -314,9 +314,7 @@ void AnimatedIcon::animate(Fn<void()> update) {
 	if (effectiveFramesCount() != 1 && !anim::Disabled()) {
 		_repaint = std::move(update);
 		_animation.stop();
-		_animationCurrentIndex = (_customStartFrame >= 0)
-			? _customStartFrame
-			: 0;
+		_animationCurrentIndex = 0;
 		_impl->moveToFrame(_animationCurrentIndex, QSize());
 		_animationDuration = _impl->animationDuration();
 		if (_customEndFrame >= 0) {
@@ -361,10 +359,6 @@ void AnimatedIcon::jumpToStart(Fn<void()> update) {
 
 void AnimatedIcon::setCustomEndFrame(int frame) {
 	_customEndFrame = (frame >= 0 && frame < framesCount()) ? frame : -1;
-}
-
-void AnimatedIcon::setCustomStartFrame(int frame) {
-	_customStartFrame = (frame >= 0 && frame < framesCount()) ? frame : -1;
 }
 
 int AnimatedIcon::effectiveFramesCount() const {

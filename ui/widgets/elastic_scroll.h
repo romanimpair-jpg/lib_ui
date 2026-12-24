@@ -151,11 +151,6 @@ public:
 			? _scrollValueUpdated.events()
 			: (rpl::never<int>() | rpl::type_erased);
 	}
-	auto scrollLeftValue() const {
-		return _vertical
-			? (rpl::single(0) | rpl::type_erased)
-			: _scrollValueUpdated.events_starting_with(scrollLeft());
-	}
 	auto scrollLeftChanges() const {
 		return _vertical
 			? (rpl::never<int>() | rpl::type_erased)
@@ -200,8 +195,6 @@ public:
 	};
 	void setOverscrollTypes(OverscrollType from, OverscrollType till);
 	void setOverscrollDefaults(int from, int till, bool shift = false);
-	void clearOverscroll();
-	void returnToOverscrollDefaults();
 	void setOverscrollBg(QColor bg);
 	void setContentBottomInset(int inset);
 
@@ -226,16 +219,6 @@ public:
 	// Virtual edges are pull edges implicitly, 0 meaning an uncapped
 	// soft range for them.
 	void setOverscrollPullDistances(int from, int till);
-
-	// Called synchronously when a user scroll gesture (wheel, trackpad,
-	// touch or Down/PageDown key) pushes past the bottom edge, before
-	// any overscroll accumulates. The callback may synchronously append
-	// content below, growing the inner widget at once, and return true;
-	// the remaining delta of the same gesture then continues into the
-	// new content instead of bouncing. Returning false (or a null
-	// callback) keeps the normal edge behavior. Scrollbar drags and
-	// programmatic scrolls never fire it.
-	void setBottomContentRequest(Fn<bool()> request);
 
 	[[nodiscard]] rpl::producer<> scrolls() const;
 	[[nodiscard]] rpl::producer<> innerResizes() const;
