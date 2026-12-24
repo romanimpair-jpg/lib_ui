@@ -70,14 +70,6 @@ void OverlayWidgetCache(QPainter &p, Ui::RpWidget *widget) {
 	return geometry;
 }
 
-[[nodiscard]] bool SameForeignParent(
-		const Platform::ForeignParent &a,
-		const Platform::ForeignParent &b) {
-	return (a.type == b.type)
-		&& (a.x11 == b.x11)
-		&& (a.wayland == b.wayland);
-}
-
 class PanelShow final : public Show {
 public:
 	explicit PanelShow(not_null<SeparatePanel*> panel);

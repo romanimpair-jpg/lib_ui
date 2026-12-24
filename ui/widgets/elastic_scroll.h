@@ -194,7 +194,6 @@ public:
 		Real,
 	};
 	void setOverscrollTypes(OverscrollType from, OverscrollType till);
-	void setOverscrollDefaults(int from, int till, bool shift = false);
 	void setOverscrollBg(QColor bg);
 	void setContentBottomInset(int inset);
 

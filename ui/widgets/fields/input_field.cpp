@@ -1970,15 +1970,13 @@ InputField::InputField(
 	base::qt_signal_producer(
 		_inner.get(),
 		&QTextEdit::undoAvailable
-	) | rpl::on_next([=](bool undoAvailable) {
-		_undoAvailable = undoAvailable;
+	) | rpl::on_next([=](bool) {
 		Integration::Instance().textActionsUpdated();
 	}, lifetime());
 	base::qt_signal_producer(
 		_inner.get(),
 		&QTextEdit::redoAvailable
-	) | rpl::on_next([=](bool redoAvailable) {
-		_redoAvailable = redoAvailable;
+	) | rpl::on_next([=](bool) {
 		Integration::Instance().textActionsUpdated();
 	}, lifetime());
 	base::qt_signal_producer(
@@ -2045,17 +2043,6 @@ std::vector<InputField::MarkdownAction> InputField::MarkdownActions() {
 	};
 }
 
-std::vector<InputField::MarkdownAction> InputField::MarkdownActionsNotes() {
-	return {
-		{ QKeySequence::Bold, kTagBold },
-		{ QKeySequence::Italic, kTagItalic },
-		{ QKeySequence::Underline, kTagUnderline },
-		{ kStrikeOutSequence, kTagStrikeOut },
-		{ kSpoilerSequence, kTagSpoiler },
-		{ kClearFormatSequence, QString() },
-	};
-}
-
 void InputField::setupMarkdownShortcuts() {
 	for (const auto &action : MarkdownActions()) {
 		auto shortcut = std::make_unique<QShortcut>(
@@ -2116,10 +2103,6 @@ void InputField::scrollTo(int top) {
 	_inner->verticalScrollBar()->setValue(top);
 }
 
-
-bool InputField::menuShown() const {
-	return _contextMenu != nullptr;
-}
 
 void InputField::setPreCache(Fn<not_null<Text::QuotePaintCache*>()> make) {
 	_preCache = std::move(make);
@@ -5557,18 +5540,6 @@ void InputField::commitMarkdownLinkEdit(
 	_correcting = false;
 }
 
-bool InputField::isMarkdownTagActive(const QString &tag) const {
-	if (tag.isEmpty()) {
-		return false;
-	}
-	const auto cursor = textCursor();
-	if (cursor.hasSelection()) {
-		return HasFullTextTag(getTextWithTagsSelected(), tag);
-	}
-	return TextUtilities::SplitTags(TagWithoutCustomEmoji(
-		cursor.charFormat().property(kTagProperty).toString())).contains(tag);
-}
-
 QString InputField::selectionMarkdownTagForToggle(const QString &tag) const {
 	const auto cursor = textCursor();
 	auto from = cursor.selectionStart();
@@ -5804,9 +5775,7 @@ void InputField::contextMenuEventInner(QContextMenuEvent *e) {
 			setup(_contextMenu.get());
 		}
 		QObject::connect(_contextMenu.get(), &QObject::destroyed, [=] {
-			_menuShownChanges.fire(false);
 		});
-		_menuShownChanges.fire(true);
 		_contextMenu->popup(globalPos);
 	});
 	auto request = ContextMenuRequest{

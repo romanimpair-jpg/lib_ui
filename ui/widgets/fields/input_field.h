@@ -78,11 +78,6 @@ enum class InputSubmitSettings {
 	None,
 };
 
-enum class MarkdownSet {
-	All,
-	Notes,
-};
-
 class CustomFieldObject;
 
 struct MarkdownEnabled {
@@ -304,7 +299,6 @@ public:
 		EditLinkSelection selection,
 		const TextWithTags &textWithTags,
 		const QString &link);
-	[[nodiscard]] bool isMarkdownTagActive(const QString &tag) const;
 	[[nodiscard]] QString selectionMarkdownTagForToggle(
 		const QString &tag) const;
 	[[nodiscard]] static bool IsValidMarkdownLink(QStringView link);
@@ -393,8 +387,6 @@ public:
 	void setPreCache(Fn<not_null<Ui::Text::QuotePaintCache*>()> make);
 	void setBlockquoteCache(Fn<not_null<Ui::Text::QuotePaintCache*>()> make);
 
-	[[nodiscard]] bool menuShown() const;
-
 	[[nodiscard]] rpl::producer<> heightChanges() const;
 	[[nodiscard]] rpl::producer<bool> focusedChanges() const;
 	[[nodiscard]] rpl::producer<not_null<TabbedRequest*>> tabbed() const;
@@ -445,7 +437,6 @@ private:
 	[[nodiscard]] float64 nonScaledPlaceholderBaseline() const;
 
 	[[nodiscard]] static std::vector<MarkdownAction> MarkdownActions();
-	[[nodiscard]] static std::vector<MarkdownAction> MarkdownActionsNotes();
 	void setupMarkdownShortcuts();
 	bool executeMarkdownAction(MarkdownAction action);
 
@@ -651,8 +642,6 @@ private:
 	MarkdownEnabledState _markdownEnabledState;
 	EditLinkItems _editLinkItems = EditLinkItems::LinkAndDate;
 	bool _instantViewEditorTagsEnabled = false;
-	bool _undoAvailable = false;
-	bool _redoAvailable = false;
 	bool _performingUndoRedo = false;
 	bool _insertedTagsDelayClear = false;
 	bool _inHeightCheck = false;
@@ -679,7 +668,6 @@ private:
 
 	bool _correcting = false;
 	MimeDataHook _mimeDataHook;
-	rpl::event_stream<bool> _menuShownChanges;
 	base::unique_qptr<PopupMenu> _contextMenu;
 	std::vector<ContextMenuHook> _contextMenuHooks;
 
