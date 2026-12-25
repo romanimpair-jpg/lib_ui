@@ -85,6 +85,7 @@ private:
 	bool _updatingMargins = false;
 	bool _isFullScreen = false;
 	bool _isMaximizedAndTranslucent = false;
+	QMetaObject::Connection _windowStateChanged;
 
 };
 

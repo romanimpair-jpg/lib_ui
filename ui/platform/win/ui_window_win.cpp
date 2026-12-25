@@ -189,7 +189,9 @@ WindowHelper::WindowHelper(not_null<RpWidget*> window)
 	init();
 }
 
-WindowHelper::~WindowHelper() = default;
+WindowHelper::~WindowHelper() {
+	QObject::disconnect(_windowStateChanged);
+}
 
 void WindowHelper::initInWindow(not_null<RpWindow*> window) {
 	_title->initInWindow(window);
@@ -431,10 +433,19 @@ void WindowHelper::init() {
 			}
 		}
 	};
-	Ui::Connect(
-		window()->windowHandle(),
-		&QWindow::windowStateChanged,
-		handleStateChanged);
+	// The window has no native handle yet while its helper is constructed,
+	// so windowHandle() is null here: connect once it is created, and again
+	// if it is ever re-created.
+	window()->winIdValue() | rpl::on_next([=](WId winId) {
+		QObject::disconnect(_windowStateChanged);
+		if (const auto handle = winId ? window()->windowHandle() : nullptr) {
+			_windowStateChanged = QObject::connect(
+				handle,
+				&QWindow::windowStateChanged,
+				window().get(),
+				handleStateChanged);
+		}
+	}, window()->lifetime());
 
 	ActivateDirectManipulation(window());
 
