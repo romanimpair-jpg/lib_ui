@@ -37,11 +37,6 @@ inline void DestroyChild(QWidget *child) {
 	delete child;
 }
 
-template <typename ...Args>
-inline auto Connect(Args &&...args) {
-	return QObject::connect(std::forward<Args>(args)...);
-}
-
 template <typename Value>
 inline not_null<std::decay_t<Value>*> AttachAsChild(
 		not_null<QObject*> parent,
