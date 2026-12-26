@@ -70,37 +70,6 @@ constexpr auto kRubberBandMaxReturnDuration = crl::time(1000);
 constexpr auto kVelocityZeroingTimeout = crl::time(100);
 constexpr auto kMinimumOverscrollBeforeStretch = 10;
 
-// Pull-to-action sides need to follow the finger much closer than the
-// plain bounce: this approximates the initial slope (~0.55) of the
-// native iOS UIScrollView rubber band, which hosts the same pull
-// affordances in Telegram for iOS, stiffened for a trackpad. Past the
-// pull distance the stretch continues with the plain bounce stiffness,
-// so the content stays contained.
-constexpr auto kPullBandStiffness = 2.5;
-
-// The stretch mapping of a pull side is a single curve anchored at
-// zero stretch, soft over the pull distance and stiff beyond it. The
-// overscroll default only positions the resting point on that curve,
-// so collapsing from an expanded default re-traverses the soft range
-// while pulling deeper than the distance stays stiff.
-[[nodiscard]] float64 PullAccumulatedFromOverscroll(
-		float64 value,
-		float64 distance) {
-	return (value <= distance)
-		? value * kPullBandStiffness
-		: distance * kPullBandStiffness
-			+ (value - distance) * kRubberBandStiffness;
-}
-
-[[nodiscard]] float64 PullOverscrollFromAccumulated(
-		float64 value,
-		float64 distance) {
-	const auto softAccumulated = distance * kPullBandStiffness;
-	return (value <= softAccumulated)
-		? value / kPullBandStiffness
-		: distance + (value - softAccumulated) / kRubberBandStiffness;
-}
-
 // Real macOS trackpad flings top out well below this, so anything
 // higher is an artifact of the per-event-pair velocity estimation.
 constexpr auto kMaxTrackedVelocity = 6000.;
@@ -413,8 +382,7 @@ ElasticScroll::ElasticScroll(
 , _touchTimer([=] { _touchRightButton = true; })
 , _touchScrollTimer([=] { touchScrollTimer(); })
 , _vertical(orientation == Qt::Vertical)
-, _position(Position{ 0, 0 })
-, _movement(Movement::None) {
+, _position(Position{ 0, 0 }) {
 	setAttribute(Qt::WA_AcceptTouchEvents);
 
 	_bar->visibleFromDragged(
@@ -432,7 +400,7 @@ ElasticScroll::~ElasticScroll() {
 
 	// Stop watching _widget: its teardown may resize / move it (for
 	// example VerticalLayout rows remove themselves from the layout),
-	// and we shouldn't fire _position / _movement updates into subscribers
+	// and we shouldn't fire _position updates into subscribers
 	// while our owner is already being destroyed.
 	if (_widget) {
 		_widget->removeEventFilter(this);
@@ -494,39 +462,12 @@ void ElasticScroll::overscrollReturn() {
 	} else if (_overscrollReturnAnimation.animating()) {
 		return;
 	}
-	_movement = Movement::Returning;
 	overscrollSpringStart((_overscroll < 0) ? -1 : 1);
 }
 
 bool ElasticScroll::overscrollSpringSide(int side) const {
 	const auto type = (side < 0) ? _overscrollTypeFrom : _overscrollTypeTill;
 	return !side ? false : (type != OverscrollType::None);
-}
-
-bool ElasticScroll::overscrollPullSide(int side) const {
-	// Virtual and pull-flagged sides host pull-to-action controls (the
-	// stories strip in the chat list, the pull to the next channel in
-	// the chat history), which follow the finger with a much softer
-	// stiffness over the pull distance and stretch without a
-	// minimum-delta threshold. They share the linear mapping and
-	// spring return dynamics with the plain bounce sides.
-	if (!side) {
-		return false;
-	}
-	const auto type = (side < 0) ? _overscrollTypeFrom : _overscrollTypeTill;
-	return (type == OverscrollType::Virtual)
-		|| (type == OverscrollType::Real
-			&& ((side < 0) ? _overscrollPullFrom : _overscrollPullTill) > 0);
-}
-
-float64 ElasticScroll::overscrollPullDistance(int side) const {
-	if (!overscrollPullSide(side)) {
-		return 0.;
-	}
-	const auto distance = (side < 0)
-		? _overscrollPullFrom
-		: _overscrollPullTill;
-	return distance ? float64(distance) : 1e9;
 }
 
 void ElasticScroll::trackWheelVelocity(
@@ -621,11 +562,7 @@ void ElasticScroll::overscrollSpringFinish() {
 	_overscrollReturning = false;
 	_springSide = 0;
 	_overscrollAccumulated = 0;
-	const auto weak = base::make_weak(this);
 	applyOverscroll(0);
-	if (weak) {
-		_movement = Movement::None;
-	}
 }
 
 auto ElasticScroll::computeAccumulatedParts() const ->AccumulatedParts {
@@ -639,7 +576,6 @@ auto ElasticScroll::computeAccumulatedParts() const ->AccumulatedParts {
 }
 
 void ElasticScroll::overscrollReturnCancel() {
-	_movement = Movement::Progress;
 	if (!_overscrollReturning) {
 		return;
 	}
@@ -658,7 +594,6 @@ void ElasticScroll::overscrollCheckReturnFinish() {
 	} else if (!_overscrollReturnAnimation.animating()) {
 		_overscrollReturning = false;
 		_overscrollAccumulated = 0;
-		_movement = Movement::None;
 	} else if (overscrollFinish()) {
 		_overscrollReturnAnimation.stop();
 	}
@@ -670,7 +605,6 @@ bool ElasticScroll::overscrollFinish() {
 	}
 	_overscrollReturning = false;
 	_overscrollAccumulated = 0;
-	_movement = Movement::None;
 	_springSide = 0;
 	return true;
 }
@@ -814,7 +748,7 @@ void ElasticScroll::paintEvent(QPaintEvent *e) {
 		? (_vertical ? _widget->height() : _widget->width())
 		: 0;
 	const auto fillTill = content
-		? (std::max(_state.visibleTill - content, 0) + _contentBottomInset)
+		? std::max(_state.visibleTill - content, 0)
 		: (_vertical ? height() : width());
 	if (!fillFrom && !fillTill) {
 		return;
@@ -905,7 +839,6 @@ bool ElasticScroll::handleWheelEvent(not_null<QWheelEvent*> e, bool touch) {
 	if (phase == Qt::NoScrollPhase) {
 		if (!_overscroll) {
 			tryScrollTo(_state.visibleFrom + delta);
-			_movement = Movement::None;
 		} else if (!_overscrollReturnAnimation.animating()) {
 			overscrollReturn();
 		}
@@ -962,10 +895,6 @@ bool ElasticScroll::handleWheelEvent(not_null<QWheelEvent*> e, bool touch) {
 			&& !_overscrollReturnAnimation.animating();
 		if (returning) {
 			overscrollReturn();
-		} else if (!_overscrollReturnAnimation.animating()) {
-			_movement = (phase == Qt::ScrollEnd)
-				? Movement::None
-				: Movement::Momentum;
 		}
 	}
 	if (!_overscroll) {
@@ -979,9 +908,7 @@ bool ElasticScroll::handleWheelEvent(not_null<QWheelEvent*> e, bool touch) {
 	if (touch) {
 		delta *= kTouchOverscrollMultiplier;
 	}
-	if (!_overscrollAccumulated
-		&& overscrollSpringSide(delta)
-		&& !overscrollPullSide(delta)) {
+	if (!_overscrollAccumulated && overscrollSpringSide(delta)) {
 		if (base::OppositeSigns(_pendingOverscrollDelta, delta)) {
 			_pendingOverscrollDelta = 0;
 		}
@@ -1034,34 +961,14 @@ int ElasticScroll::overscrollFromAccumulated(
 	if (!overscrollSpringSide(side)) {
 		return 0;
 	}
-	const auto sign = (side < 0) ? -1 : 1;
-	const auto distance = overscrollPullDistance(side);
-	const auto base = 0.;
-	const auto baseAccumulated = PullAccumulatedFromOverscroll(
-		base,
-		distance);
-	const auto total = baseAccumulated + sign * accumulated;
-	const auto visual = (total < 0)
-		? -PullOverscrollFromAccumulated(-total, distance)
-		: PullOverscrollFromAccumulated(total, distance);
-	return int(base::SafeRound(sign * (visual - base)));
+	return int(base::SafeRound(accumulated / kRubberBandStiffness));
 }
 
 int ElasticScroll::overscrollToAccumulated(int side, int overscroll) const {
 	if (!overscrollSpringSide(side)) {
 		return 0;
 	}
-	const auto sign = (side < 0) ? -1 : 1;
-	const auto distance = overscrollPullDistance(side);
-	const auto base = 0.;
-	const auto baseAccumulated = PullAccumulatedFromOverscroll(
-		base,
-		distance);
-	const auto visual = base + sign * overscroll;
-	const auto total = (visual < 0)
-		? -PullAccumulatedFromOverscroll(-visual, distance)
-		: PullAccumulatedFromOverscroll(visual, distance);
-	return int(base::SafeRound(sign * (total - baseAccumulated)));
+	return int(base::SafeRound(overscroll * kRubberBandStiffness));
 }
 
 bool ElasticScroll::eventFilter(QObject *obj, QEvent *e) {
@@ -1235,8 +1142,7 @@ void ElasticScroll::updateState() {
 		setState({});
 		return;
 	}
-	auto from = (_vertical ? -_widget->y() : -_widget->x())
-		- _contentBottomInset;
+	auto from = _vertical ? -_widget->y() : -_widget->x();
 	auto till = from + (_vertical ? height() : width());
 	const auto wasFullSize = _state.fullSize;
 	const auto nowFullSize = _vertical ? scrollHeight() : scrollWidth();
@@ -1303,8 +1209,8 @@ void ElasticScroll::applyScrollTo(int position, bool synthMouseMove) {
 	_dirtyState = true;
 	const auto was = _widget->geometry();
 	_widget->move(
-		_vertical ? _widget->x() : (-position - _contentBottomInset),
-		_vertical ? (-position - _contentBottomInset) : _widget->y());
+		_vertical ? _widget->x() : -position,
+		_vertical ? -position : _widget->y());
 	if (weak) {
 		const auto now = _widget->geometry();
 		const auto wasFrom = _vertical ? was.y() : was.x();
@@ -1371,19 +1277,7 @@ void ElasticScroll::reanchorOverscroll() {
 }
 
 void ElasticScroll::updateBarState() {
-	// Virtual overscroll never moves the inner widget, so it never
-	// reaches the state the bar squishes its thumb from - fold it in,
-	// making the thumb behave the same as with Real overscroll.
-	auto state = _state;
-	const auto shift = ((_overscroll < 0
-		&& _overscrollTypeFrom == OverscrollType::Virtual)
-		|| (_overscroll > 0
-			&& _overscrollTypeTill == OverscrollType::Virtual))
-		? _overscroll
-		: 0;
-	state.visibleFrom += shift;
-	state.visibleTill += shift;
-	_bar->updateState(state);
+	_bar->updateState(_state);
 }
 
 int ElasticScroll::willScrollTo(int position) const {
@@ -1430,20 +1324,6 @@ void ElasticScroll::setBarBottomInset(int inset) {
 	_barBottomInset = inset;
 	auto event = QResizeEvent(size(), size());
 	resizeEvent(&event);
-}
-
-void ElasticScroll::setContentBottomInset(int inset) {
-	if (_contentBottomInset == inset) {
-		return;
-	}
-	_contentBottomInset = inset;
-	if (_widget) {
-		const auto position = _state.visibleFrom;
-		_widget->move(
-			_vertical ? _widget->x() : (-position - _contentBottomInset),
-			_vertical ? (-position - _contentBottomInset) : _widget->y());
-	}
-	update();
 }
 
 void ElasticScroll::resizeEvent(QResizeEvent *e) {
@@ -1634,9 +1514,6 @@ void ElasticScroll::setOverscrollTypes(
 			overscrollFinish();
 			applyScrollTo(0);
 			break;
-		case OverscrollType::Virtual:
-			applyScrollTo(0);
-			break;
 		case OverscrollType::Real:
 			applyScrollTo(_overscroll);
 			break;
@@ -1651,26 +1528,10 @@ void ElasticScroll::setOverscrollTypes(
 			overscrollFinish();
 			applyScrollTo(max);
 			break;
-		case OverscrollType::Virtual:
-			applyScrollTo(max);
-			break;
 		case OverscrollType::Real:
 			applyScrollTo(max + _overscroll);
 			break;
 		}
-	}
-}
-
-void ElasticScroll::setOverscrollPullDistances(int from, int till) {
-	if (_overscrollPullFrom == from && _overscrollPullTill == till) {
-		return;
-	}
-	_overscrollPullFrom = from;
-	_overscrollPullTill = till;
-	if (_overscroll) {
-		_overscrollAccumulated = overscrollToAccumulated(
-			_overscroll,
-			_overscroll);
 	}
 }
 
@@ -1704,14 +1565,6 @@ ElasticScrollPosition ElasticScroll::position() const {
 
 rpl::producer<ElasticScrollPosition> ElasticScroll::positionValue() const {
 	return _position.value();
-}
-
-ElasticScrollMovement ElasticScroll::movement() const {
-	return _movement.current();
-}
-
-rpl::producer<ElasticScrollMovement> ElasticScroll::movementValue() const {
-	return _movement.value();
 }
 
 rpl::producer<bool> ElasticScroll::touchMaybePressing() const {

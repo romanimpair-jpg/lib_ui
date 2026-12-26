@@ -98,13 +98,6 @@ struct ElasticScrollPosition {
 		ElasticScrollPosition) = default;
 };
 
-enum class ElasticScrollMovement {
-	None,
-	Progress,
-	Momentum,
-	Returning,
-};
-
 class ElasticScroll : public RpWidget {
 public:
 	ElasticScroll(
@@ -190,12 +183,10 @@ public:
 
 	enum class OverscrollType : uchar {
 		None,
-		Virtual,
 		Real,
 	};
 	void setOverscrollTypes(OverscrollType from, OverscrollType till);
 	void setOverscrollBg(QColor bg);
-	void setContentBottomInset(int inset);
 
 	// Decides, while scrolling heads toward an edge, whether the elastic
 	// overscroll (bounce) is allowed for that edge. Predicates return true
@@ -206,19 +197,6 @@ public:
 	// the same way an edge with OverscrollType::None does.
 	void setOverscrollEdges(Fn<bool()> allowTop, Fn<bool()> allowBottom);
 
-	// Marks a Real edge as hosting a pull-to-action control (like the
-	// pull to the next channel in the chat history) reachable within
-	// the given distance of visual stretch, 0 - a plain bounce edge.
-	// Pull edges stretch with a much softer linear stiffness while the
-	// stretch is within that distance and without the minimum-delta
-	// threshold, so the affordance follows the finger closely from the
-	// first pixel; past the distance the stiff bounce mapping takes
-	// over, in both directions - an edge resting at an expanded
-	// overscroll default collapses through the soft range again.
-	// Virtual edges are pull edges implicitly, 0 meaning an uncapped
-	// soft range for them.
-	void setOverscrollPullDistances(int from, int till);
-
 	[[nodiscard]] rpl::producer<> scrolls() const;
 	[[nodiscard]] rpl::producer<> innerResizes() const;
 	[[nodiscard]] rpl::producer<> geometryChanged() const;
@@ -226,10 +204,6 @@ public:
 	using Position = ElasticScrollPosition;
 	[[nodiscard]] Position position() const;
 	[[nodiscard]] rpl::producer<Position> positionValue() const;
-
-	using Movement = ElasticScrollMovement;
-	[[nodiscard]] Movement movement() const;
-	[[nodiscard]] rpl::producer<Movement> movementValue() const;
 
 	[[nodiscard]] rpl::producer<bool> touchMaybePressing() const;
 
@@ -284,8 +258,6 @@ private:
 	void applyAccumulatedScroll();
 
 	[[nodiscard]] bool overscrollSpringSide(int side) const;
-	[[nodiscard]] bool overscrollPullSide(int side) const;
-	[[nodiscard]] float64 overscrollPullDistance(int side) const;
 	void trackWheelVelocity(
 		Qt::ScrollPhase phase,
 		int delta,
@@ -299,7 +271,6 @@ private:
 	std::unique_ptr<ElasticScrollBar> _bar;
 	int _barTopInset = 0;
 	int _barBottomInset = 0;
-	int _contentBottomInset = 0;
 	ScrollState _state;
 
 	base::Timer _touchTimer;
@@ -336,14 +307,11 @@ private:
 	int _overscroll = 0;
 	OverscrollType _overscrollTypeFrom = OverscrollType::Real;
 	OverscrollType _overscrollTypeTill = OverscrollType::Real;
-	int _overscrollPullFrom = 0;
-	int _overscrollPullTill = 0;
 	Fn<bool()> _overscrollAllowFrom;
 	Fn<bool()> _overscrollAllowTill;
 	std::optional<QColor> _overscrollBg;
 	Ui::Animations::Simple _overscrollReturnAnimation;
 	rpl::variable<Position> _position;
-	rpl::variable<Movement> _movement;
 
 	float64 _wheelVelocity = 0.;
 	crl::time _wheelVelocityTime = 0;
